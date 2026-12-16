@@ -1,0 +1,2758 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>고이모 · 한수원동우회 회원관리 시스템</title>
+    <!-- 모바일 홈 화면 추가(PWA) 및 '고이모' 앱 아이콘 설정 -->
+    <meta name="application-name" content="고이모">
+    <meta name="apple-mobile-web-app-title" content="고이모">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#002B5B">
+    <link id="pwa-apple-icon" rel="apple-touch-icon" href="">
+    <link id="pwa-favicon" rel="icon" type="image/svg+xml" href="">
+    <link id="pwa-manifest-link" rel="manifest" href="">
+    <script>
+        (function setupGoimoPWA() {
+            const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+                <defs>
+                    <linearGradient id="gBg" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#002B5B"/>
+                        <stop offset="100%" stop-color="#0066B3"/>
+                    </linearGradient>
+                </defs>
+                <rect width="512" height="512" rx="112" fill="url(#gBg)"/>
+                <circle cx="256" cy="185" r="78" fill="none" stroke="#38BDF8" stroke-width="18"/>
+                <circle cx="256" cy="185" r="22" fill="#FBBF24"/>
+                <text x="256" y="365" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-weight="900" font-size="112" letter-spacing="-4">고이모</text>
+                <text x="256" y="425" text-anchor="middle" fill="#BAE6FD" font-family="sans-serif" font-weight="700" font-size="34">한수원동우회</text>
+            </svg>`;
+            const iconDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+            document.getElementById('pwa-apple-icon').href = iconDataUrl;
+            document.getElementById('pwa-favicon').href = iconDataUrl;
+
+            const manifestObj = {
+                name: '고이모 - 한수원동우회 회원관리',
+                short_name: '고이모',
+                description: '한수원동우회 및 고이모 퇴직자 회원관리 시스템',
+                start_url: window.location.href,
+                display: 'standalone',
+                background_color: '#002B5B',
+                theme_color: '#002B5B',
+                icons: [
+                    { src: iconDataUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+                    { src: iconDataUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+                ]
+            };
+            const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+            document.getElementById('pwa-manifest-link').href = URL.createObjectURL(manifestBlob);
+        })();
+    </script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (엑셀 입출력용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- JSZip (사진 ZIP 일괄 업로드용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        khnp: {
+                            navy: '#002B5B',
+                            blue: '#0055A5',
+                            sky: '#EBF3FA',
+                            accent: '#0088CC'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-size: 15px;
+            background-color: #f1f5f9;
+            color: #1e293b;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 표 가로 스크롤바 선명화 */
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 11px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #002B5B;
+        }
+    </style>
+</head>
+<body class="pb-16">
+
+    <!-- ==========================================
+         0. 초기 랜딩 및 회원 3중 본인확인 로그인 화면
+    =========================================== -->
+    <div id="intro-overlay" class="fixed inset-0 z-[60] flex flex-col justify-between overflow-y-auto select-none"
+         style="background: linear-gradient(180deg, #0b1e36 0%, #1d3958 55%, #2b4a6b 73%, #0e243d 73.2%, #071322 100%);">
+
+        <!-- 상단 타이틀 -->
+        <div class="relative z-10 text-center pt-6 sm:pt-8 px-4">
+            <span class="inline-block px-4 py-1 rounded-full bg-slate-950/75 backdrop-blur-md text-sky-100 text-xs sm:text-sm font-bold border border-white/25 mb-2 shadow">
+                고리원자력본부 전경 · 대한민국 원자력 발전의 발상지
+            </span>
+            <h1 class="text-2xl sm:text-4xl font-black text-white tracking-tight drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]">
+                한수원동우회 회원관리 시스템
+            </h1>
+        </div>
+
+        <!-- 정중앙 고리원자력본부 전경 액자 프레임 -->
+        <div class="relative z-10 flex items-center justify-center px-4 py-2.5">
+            <div class="relative w-full max-w-2xl aspect-[16/9] max-h-[26vh] sm:max-h-[30vh] rounded-xl overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.75)] border-2 border-white/30 bg-[#6e81d8]">
+                <svg id="default-kori-svg" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice" class="w-full h-full block">
+                    <defs>
+                        <linearGradient id="koriSky" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#697ed6"/>
+                            <stop offset="65%" stop-color="#8699e6"/>
+                            <stop offset="100%" stop-color="#a6b5f0"/>
+                        </linearGradient>
+                        <linearGradient id="koriSea" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#194a8d"/>
+                            <stop offset="50%" stop-color="#1d57a3"/>
+                            <stop offset="100%" stop-color="#13386b"/>
+                        </linearGradient>
+                        <linearGradient id="domeShade" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#b5ada3"/>
+                            <stop offset="52%" stop-color="#cfc7bd"/>
+                            <stop offset="100%" stop-color="#9c948a"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="1200" height="495" fill="url(#koriSky)"/>
+                    <path d="M0,445 Q125,388 265,435 L265,475 L0,475 Z" fill="#64735e"/>
+                    <path d="M980,455 Q1100,418 1200,442 L1200,475 L980,475 Z" fill="#63725d"/>
+                    <g stroke="#cbd5e1" stroke-width="1.5" fill="none" opacity="0.85">
+                        <path d="M135,425 L146,345 L157,425 M138,370 L154,370 M133,392 L159,392"/>
+                    </g>
+                    <g transform="translate(335, 315)">
+                        <path d="M0,75 A65,65 0 0,1 130,75 Z" fill="url(#domeShade)" stroke="#8c847b" stroke-width="2"/>
+                        <rect x="0" y="75" width="130" height="80" fill="url(#domeShade)"/>
+                        <path d="M12,75 A53,53 0 0,1 118,75" fill="none" stroke="#857d74" stroke-width="3"/>
+                    </g>
+                    <g transform="translate(480, 322)">
+                        <path d="M0,72 A64,64 0 0,1 128,72 Z" fill="url(#domeShade)" stroke="#8c847b" stroke-width="2"/>
+                        <rect x="0" y="72" width="128" height="75" fill="url(#domeShade)"/>
+                    </g>
+                    <g transform="translate(715, 290)">
+                        <path d="M0,34 Q68,-8 136,34 Z" fill="url(#domeShade)" stroke="#8c847b" stroke-width="2"/>
+                        <rect x="0" y="34" width="136" height="145" fill="url(#domeShade)"/>
+                    </g>
+                    <g transform="translate(868, 282)">
+                        <path d="M0,36 Q72,-10 144,36 Z" fill="url(#domeShade)" stroke="#8c847b" stroke-width="2"/>
+                        <rect x="0" y="36" width="144" height="155" fill="url(#domeShade)"/>
+                    </g>
+                    <g transform="translate(95, 405)">
+                        <rect x="0" y="0" width="235" height="62" fill="#e6dec8" stroke="#b8af98" stroke-width="1.5"/>
+                        <rect x="8" y="10" width="219" height="7" fill="#475569"/>
+                        <rect x="8" y="24" width="219" height="7" fill="#475569"/>
+                        <rect x="8" y="38" width="219" height="7" fill="#475569"/>
+                        <rect x="92" y="45" width="46" height="17" fill="#1e3a8a"/>
+                    </g>
+                    <g transform="translate(415, 368)">
+                        <rect x="0" y="0" width="535" height="98" fill="#102a83" stroke="#0b1d5c" stroke-width="2"/>
+                        <rect x="195" y="2" width="215" height="94" fill="#f1f5f9"/>
+                        <rect x="218" y="2" width="16" height="94" fill="#2563eb"/>
+                        <rect x="255" y="2" width="38" height="94" fill="#102a83"/>
+                        <rect x="315" y="2" width="16" height="94" fill="#2563eb"/>
+                        <text x="422" y="22" fill="#ffffff" font-family="sans-serif" font-weight="900" font-size="15" letter-spacing="0.5">KORI</text>
+                        <text x="462" y="22" fill="#cbd5e1" font-family="sans-serif" font-weight="600" font-size="9">Nuclear Power Plant</text>
+                    </g>
+                    <rect x="330" y="442" width="690" height="26" fill="#e2e8f0"/>
+                    <rect x="1020" y="422" width="95" height="46" fill="#f8fafc"/>
+                    <rect x="0" y="468" width="1200" height="12" fill="#64748b"/>
+                    <rect x="740" y="464" width="340" height="16" fill="#cbd5e1"/>
+                    <rect x="0" y="480" width="1200" height="195" fill="url(#koriSea)"/>
+                    <ellipse cx="622" cy="528" rx="7" ry="3.5" fill="#f97316"/>
+                    <line x1="80" y1="515" x2="340" y2="515" stroke="#60a5fa" stroke-width="1.5" opacity="0.45"/>
+                    <line x1="760" y1="548" x2="1120" y2="548" stroke="#60a5fa" stroke-width="1.5" opacity="0.4"/>
+                    <line x1="210" y1="595" x2="680" y2="595" stroke="#93c5fd" stroke-width="1.5" opacity="0.3"/>
+                </svg>
+
+                <!-- 실제 고리원자력본부 전경 사진 (같은 폴더의 '고리원자력본부 전경.jpg' 자동 로드 + 수동 교체 지원) -->
+                <img id="custom-kori-bg" src="./고리원자력본부 전경.jpg" alt="고리원자력본부 전경"
+                    onload="document.getElementById('default-kori-svg').classList.add('hidden'); this.classList.remove('hidden');"
+                    onerror="handleKoriPhotoLoadError(this)"
+                    class="hidden w-full h-full object-cover object-center">
+
+                <!-- 전경 사진 직접 선택 버튼 (우측 하단 소형 버튼) -->
+                <label title="고리원자력본부 전경 사진 교체"
+                    class="cursor-pointer absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-slate-950/65 hover:bg-slate-950/85 text-white/90 text-[11px] font-bold backdrop-blur-sm border border-white/20 flex items-center gap-1 transition">
+                    <i class="fa-solid fa-camera"></i>
+                    <span>전경 사진 변경</span>
+                    <input type="file" accept="image/*" class="hidden" onchange="uploadCustomKoriBg(event)">
+                </label>
+            </div>
+        </div>
+
+        <!-- 하단 회원 3중 본인확인 로그인 카드 (도용 방지 보안 강화) -->
+        <div class="relative z-10 pb-6 px-4">
+            <form onsubmit="handleMemberLogin(event)" class="max-w-lg mx-auto bg-white/95 backdrop-blur-md rounded-2xl p-5 shadow-2xl border border-white/40 space-y-3 text-left">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-black text-khnp-navy flex items-center gap-1.5">
+                            <i class="fa-solid fa-shield-halved text-khnp-blue"></i>
+                            <span>회원 본인확인 입장 (사칭 방지)</span>
+                        </h2>
+                        <p class="text-xs text-slate-600">등록된 성명 · 휴대폰 번호 · 생년월일 3가지가 일치해야 입장됩니다.</p>
+                    </div>
+                    <span id="login-cloud-indicator" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold shrink-0">
+                        명부 연결 중...
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">1. 성명</label>
+                        <input type="text" id="login-name-input" required placeholder="예: 홍길동"
+                            class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm sm:text-base font-bold text-slate-900 focus:border-khnp-navy focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">2. 휴대폰 번호</label>
+                        <input type="tel" id="login-phone-input" required maxlength="13" oninput="formatPhoneInput(this)" placeholder="010-0000-0000"
+                            class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm sm:text-base font-bold text-slate-900 focus:border-khnp-navy focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">3. 생년월일 (8자리)</label>
+                        <input type="tel" id="login-birth-input" maxlength="10" oninput="formatBirthInput(this)" placeholder="1955.04.16"
+                            class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm sm:text-base font-bold text-slate-900 focus:border-khnp-navy focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
+                    <label class="flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer select-none">
+                        <input type="checkbox" id="login-remember-chk" checked class="w-4 h-4 rounded text-khnp-navy">
+                        <span>본인 휴대폰 로그인 유지 (다음부터 자동 입장)</span>
+                    </label>
+                    <span class="text-[11px] text-slate-500">※ 신입회원은 생년월일 공란 입장 가능</span>
+                </div>
+
+                <button type="submit" id="btn-login-submit"
+                    class="w-full py-3 bg-khnp-navy hover:bg-slate-900 active:bg-slate-950 text-white font-black text-base rounded-xl shadow-lg transition flex items-center justify-center gap-2">
+                    <span>본인확인 후 회원 명부 입장하기</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         1. 상단 현재 접속자 권한 표시 및 로그아웃 바
+    =========================================== -->
+    <div class="bg-slate-900 text-white px-3 py-2.5 sticky top-0 z-50 shadow-md border-b border-slate-700">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+            <!-- 현재 접속자 권한 명확 표시 -->
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-1 rounded-md bg-amber-500 text-slate-950 font-black text-xs">접속자</span>
+                <span id="top-role-badge" class="px-3 py-1 rounded-full bg-indigo-600 text-white font-bold text-xs sm:text-sm">
+                    일반회원
+                </span>
+                <span id="top-user-summary" class="text-sm font-bold text-sky-200">
+                    -
+                </span>
+            </div>
+
+            <!-- 로그아웃 -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="logoutCurrentUser()"
+                    class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs sm:text-sm transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>로그아웃</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         2. 메인 비주얼 헤더
+    =========================================== -->
+    <header class="relative bg-khnp-navy text-white overflow-hidden shadow-md">
+        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2.5 py-1 rounded-lg bg-white/15 text-xs font-bold text-sky-200 border border-white/20">
+                        <i class="fa-solid fa-building-shield mr-1"></i>한수원동우회 · 고이모
+                    </span>
+                    <span class="text-sky-200 text-xs font-bold">중복 없는 단일 회원 레코드 통합관리</span>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-black tracking-tight mt-1.5">
+                    한수원동우회 회원관리 시스템
+                </h1>
+            </div>
+
+            <!-- 실시간 요약 통계 뱃지 -->
+            <div id="header-stats-chips" class="flex flex-wrap gap-2 text-xs sm:text-sm">
+                <!-- JS 동적 렌더링 -->
+            </div>
+        </div>
+
+        <!-- 상단 내비게이션 탭 -->
+        <nav class="relative z-10 bg-white/95 text-slate-700 border-t border-slate-200">
+            <div class="max-w-7xl mx-auto px-4 flex overflow-x-auto">
+                <button onclick="switchMainTab('directory')" id="nav-tab-directory"
+                    class="px-5 py-3.5 font-bold border-b-4 border-khnp-navy text-khnp-navy whitespace-nowrap flex items-center gap-2">
+                    <i class="fa-solid fa-table-list"></i>
+                    <span id="nav-directory-label">회원 명부 조회 · 초성 검색</span>
+                </button>
+                <button onclick="switchMainTab('myprofile')" id="nav-tab-myprofile"
+                    class="px-5 py-3.5 font-bold border-b-4 border-transparent text-slate-500 hover:text-khnp-navy whitespace-nowrap flex items-center gap-2">
+                    <i class="fa-solid fa-user-pen"></i>
+                    <span>내 정보 수정 / 신입회원 추가입력</span>
+                </button>
+                <button onclick="switchMainTab('workflow')" id="nav-tab-workflow"
+                    class="px-5 py-3.5 font-bold border-b-4 border-transparent text-slate-500 hover:text-khnp-navy whitespace-nowrap flex items-center gap-2 relative">
+                    <i class="fa-solid fa-user-plus"></i>
+                    <span>신입회원 등록 · 후속처리 대기열</span>
+                    <span id="handoff-badge" class="hidden px-2 py-0.5 text-xs rounded-full bg-rose-600 text-white font-black">0</span>
+                </button>
+                <button onclick="switchMainTab('adminroles')" id="nav-tab-adminroles"
+                    class="px-5 py-3.5 font-bold border-b-4 border-transparent text-slate-500 hover:text-khnp-navy whitespace-nowrap flex items-center gap-2">
+                    <i class="fa-solid fa-user-shield"></i>
+                    <span>관리자 지정 · 한동회회원 추가 등록</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- ==========================================
+         3. 메인 컨텐츠 영역
+    =========================================== -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- 권한 안내 배너 -->
+        <div id="role-permission-banner" class="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-khnp-navy">
+            <!-- JS 렌더링 -->
+        </div>
+
+        <!-- ==========================================
+             [탭 1] 회원 명부 조회 · 초성 검색 · 엑셀 출력
+        =========================================== -->
+        <section id="view-directory" class="space-y-4">
+            
+            <!-- 필터 및 검색 컨트롤 박스 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+                
+                <!-- 1행: 소속(지회/한동회) 필터 + 엑셀 다운로드 버튼 -->
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-black text-slate-500 mr-1">소속 구분 필터:</span>
+                        <div id="scope-filter-buttons" class="flex flex-wrap gap-1.5">
+                            <!-- JS 렌더링 -->
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btn-add-member-direct" onclick="openMemberModal()"
+                            class="px-4 py-2.5 bg-khnp-blue hover:bg-khnp-navy text-white font-bold rounded-xl text-sm shadow-sm flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>회원 직접 등록</span>
+                        </button>
+                        <button id="btn-export-excel" onclick="exportFilteredExcel()"
+                            class="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl text-sm shadow-sm flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-file-excel"></i>
+                            <span id="btn-export-label">현재 필터 엑셀(.xlsx) 출력</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2행: 초성 필터 바 + 성명/주소/이메일/휴대폰 검색창 -->
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <!-- 초성 필터 옵션: 전체, 'ㄱ', 'ㄴ'~'ㅅ', 'ㅇ', 'ㅈ'~'ㅎ' -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-black text-slate-500 mr-1">성씨 초성 필터:</span>
+                        <div id="chosung-filter-buttons" class="flex flex-wrap gap-1.5">
+                            <!-- JS 렌더링 -->
+                        </div>
+                    </div>
+
+                    <!-- 키워드 검색 -->
+                    <div class="relative w-full lg:w-80">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="search-keyword" onkeyup="resetPageAndRender()"
+                            placeholder="성명, 휴대폰, 주소, E-mail 검색..."
+                            class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:border-khnp-navy focus:outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 회원 목록 테이블 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-khnp-navy text-white px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span id="table-title-text" class="font-bold text-base">전체 회원 명부</span>
+                        <span id="table-chosung-badge" class="px-2.5 py-0.5 rounded-full bg-white/15 text-sky-200 text-xs font-bold">초성: 전체</span>
+                    </div>
+                    <div class="text-sm">
+                        검색 결과: <strong id="filtered-total-count" class="text-amber-300 text-base">0</strong>명
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 px-4 py-2 text-xs text-slate-600 border-b border-slate-200 flex items-center justify-between">
+                    <span><i class="fa-solid fa-arrows-left-right mr-1 text-khnp-blue"></i>표준 칼럼 순서: 1.성명 · 2.사진 · 3.휴대폰 번호 · 4.지회구분 · 5.한동회 회원 · 6.전우회 회원 · 7.관리자 구분 · 8.우편번호 · 9.주소 · 10.E-mail</span>
+                </div>
+
+                <div class="w-full overflow-x-auto custom-scrollbar">
+                    <table class="w-full min-w-[1340px] border-collapse text-left text-sm">
+                        <thead>
+                            <tr class="bg-slate-100 border-b-2 border-slate-300 text-slate-800 font-bold">
+                                <th class="py-3 px-2.5 text-center w-12">No</th>
+                                <th class="py-3 px-3 w-24">1. 성명</th>
+                                <th class="py-3 px-2.5 text-center w-16">2. 사진</th>
+                                <th class="py-3 px-3 w-36">3. 휴대폰 번호</th>
+                                <th class="py-3 px-2.5 text-center w-24">4. 지회구분</th>
+                                <th class="py-3 px-2.5 text-center w-28">5. 한동회 회원</th>
+                                <th class="py-3 px-2.5 text-center w-28">6. 전우회 회원</th>
+                                <th class="py-3 px-2.5 text-center w-32">7. 관리자 구분</th>
+                                <th class="py-3 px-2.5 text-center w-20">8. 우편번호</th>
+                                <th class="py-3 px-3 min-w-[260px]">9. 주소</th>
+                                <th class="py-3 px-3 min-w-[190px]">10. E-mail</th>
+                                <th class="py-3 px-3 text-center w-24">관리</th>
+                            </tr>
+                        </thead>
+                        <tbody id="member-table-tbody" class="divide-y divide-slate-200">
+                            <!-- JS 렌더링 -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 페이지네이션 -->
+                <div id="pagination-bar" class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <!-- JS 렌더링 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             [탭 2] 내 정보 수정 / 신입회원 추가입력
+        =========================================== -->
+        <section id="view-myprofile" class="hidden">
+            <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+                <div class="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-xl font-bold text-khnp-navy">본인 회원 자료 수정 및 신입회원 정보 완성</h2>
+                        <p class="text-sm text-slate-600 mt-1">단일 회원 레코드 표준 순서에 따라 본인 자료를 수정하거나 미입력 항목을 완성합니다.</p>
+                    </div>
+                    <span id="my-status-chip" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">정상 이용 중</span>
+                </div>
+
+                <!-- 신입회원 2단계 안내 박스 -->
+                <div id="newbie-guide-box" class="hidden bg-amber-50 border-2 border-amber-300 rounded-xl p-4 text-sm text-amber-950 space-y-1">
+                    <div class="font-bold text-base"><i class="fa-solid fa-bell mr-1.5 text-amber-600"></i>신입회원 추가 정보 입력 안내 (2단계)</div>
+                    <p>관리자가 <strong>성명</strong>과 <strong>휴대폰 번호</strong>(및 소속)를 선등록했습니다. 아래 나머지 항목(생년월일, 우편번호, 주소, E-mail 등)을 입력해 저장하시면 정식 이용 상태가 됩니다.</p>
+                </div>
+
+                <form id="my-profile-form" onsubmit="saveMyProfile(event)" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- 1. 성명 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">1. 성명 <span class="text-rose-500">*</span></label>
+                            <input type="text" id="my-1-name" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                        </div>
+                        <!-- 2. 사진 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">2. 사진 (자동 경량 압축)</label>
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-12 rounded-lg overflow-hidden bg-slate-200 border border-slate-300 flex items-center justify-center shrink-0">
+                                    <img id="my-photo-img" src="" class="w-full h-full object-cover hidden">
+                                    <i id="my-photo-icon" class="fa-solid fa-user text-slate-400"></i>
+                                </div>
+                                <label class="cursor-pointer px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl text-xs font-bold">
+                                    <i class="fa-solid fa-camera mr-1"></i>사진 파일 선택
+                                    <input type="file" accept="image/*" class="hidden" onchange="uploadSinglePhoto(event, 'my')">
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- 3. 휴대폰 번호 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">3. 휴대폰 번호 <span class="text-rose-500">*</span></label>
+                            <input type="tel" id="my-6-phone" required maxlength="13" oninput="formatPhoneInput(this)"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                        </div>
+                        <!-- 생년월일 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">생년월일 (yyyy.mm.dd · 본인확인/엑셀용) <span class="text-rose-500">*</span></label>
+                            <input type="text" id="my-3-birth" required placeholder="1958.05.12" maxlength="10" oninput="formatBirthInput(this)"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                        </div>
+                    </div>
+
+                    <!-- 지회구분 / 한동회 회원 / 전우회 회원 / 관리자 구분 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-200">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">4. 지회구분 (선택)</label>
+                            <select id="my-8-branch" onchange="enforceJeonwooRule('my')" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-slate-700">
+                                <option value="">미가입 (본회만 가입)</option>
+                                <option value="고이모">고이모</option>
+                                <option value="경주지회">경주지회</option>
+                                <option value="광주지회">광주지회</option>
+                                <option value="울진지회">울진지회</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">5. 한동회 회원 (선택)</label>
+                            <select id="my-9-handong" onchange="enforceJeonwooRule('my')" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white font-bold text-slate-700">
+                                <option value="미가입">미가입</option>
+                                <option value="한동회회원">한동회회원</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">6. 전우회 회원 (선택)</label>
+                            <select id="my-jeonwoo" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white font-bold text-slate-700 disabled:bg-slate-100 disabled:text-slate-400">
+                                <option value="미가입">미가입</option>
+                                <option value="전우회회원">전우회회원</option>
+                            </select>
+                            <p class="text-[10px] text-slate-500 mt-1">※ 지회 또는 한동회 가입 시 선택 가능</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">7. 관리자 구분</label>
+                            <select id="my-10-role" disabled class="w-full px-3 py-2.5 border border-slate-200 rounded-xl bg-slate-100 font-bold text-slate-500">
+                                <option value="일반회원">일반회원</option>
+                                <option value="고이모관리자">고이모관리자</option>
+                                <option value="경주지회관리자">경주지회관리자</option>
+                                <option value="광주지회관리자">광주지회관리자</option>
+                                <option value="울진지회관리자">울진지회관리자</option>
+                                <option value="한동회관리자">한동회관리자</option>
+                                <option value="전체관리자">전체관리자</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-200">
+                        <!-- 8. 우편번호 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">8. 우편번호 <span class="text-rose-500">*</span></label>
+                            <input type="text" id="my-4-zip" required placeholder="46048" maxlength="6"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                        </div>
+                        <!-- 9. 주소 -->
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">9. 주소 <span class="text-rose-500">*</span></label>
+                            <input type="text" id="my-5-address" required placeholder="도로명 또는 지번 주소"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                        </div>
+                    </div>
+
+                    <!-- 10. E-mail -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">10. E-mail <span class="text-rose-500">*</span></label>
+                        <input type="email" id="my-7-email" required placeholder="example@naver.com"
+                            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 bg-khnp-navy hover:bg-slate-900 text-white font-bold rounded-xl shadow-md transition text-base">
+                        <i class="fa-solid fa-check mr-1.5"></i> 내 정보 저장하기
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             [탭 3] 신입회원 등록 · 후속처리 대기열 (관리자 전용)
+        =========================================== -->
+        <section id="view-workflow" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                
+                <!-- 1단계: 관리자 신입회원 1차 등록 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+                    <div class="border-b border-slate-200 pb-3">
+                        <span class="px-2.5 py-0.5 rounded bg-khnp-sky text-khnp-navy text-xs font-black">1단계: 관리자 선등록</span>
+                        <h3 class="text-lg font-bold text-slate-900 mt-1">신입회원 기본 인적사항 등록</h3>
+                        <p class="text-xs text-slate-600 mt-0.5">관리자가 성명·휴대폰 번호를 입력하면, 이후 신입회원이 본인 휴대폰으로 로그인해 나머지 항목을 직접 입력해 완료합니다.</p>
+                    </div>
+
+                    <form id="newbie-step1-form" onsubmit="registerNewbieStep1(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">등록 유형 선택</label>
+                            <select id="step1-type" onchange="syncStep1FormControls()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl bg-white font-bold">
+                                <option value="branch">지회 신입회원 등록 (지회구분 자동 입력)</option>
+                                <option value="handong">한수원동우회 신입회원 등록 ('한동회회원' 지정)</option>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">1. 성명 <span class="text-rose-500">*</span></label>
+                                <input type="text" id="step1-name" required placeholder="신입회원 성명" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">3. 휴대폰 번호 (중복불가) <span class="text-rose-500">*</span></label>
+                                <input type="tel" id="step1-phone" required maxlength="13" oninput="formatPhoneInput(this)" placeholder="010-0000-0000" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">4. 지회구분</label>
+                                <select id="step1-branch" onchange="enforceJeonwooRule('step1')" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-slate-50 font-bold">
+                                    <option value="">미지정 (한동회 단독 가입)</option>
+                                    <option value="고이모">고이모</option>
+                                    <option value="경주지회">경주지회</option>
+                                    <option value="광주지회">광주지회</option>
+                                    <option value="울진지회">울진지회</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">5. 한동회 회원</label>
+                                <select id="step1-handong" onchange="enforceJeonwooRule('step1')" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white font-bold">
+                                    <option value="미가입">미가입</option>
+                                    <option value="한동회회원">한동회회원</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">6. 전우회 회원</label>
+                                <select id="step1-jeonwoo" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white font-bold disabled:bg-slate-100 disabled:text-slate-400">
+                                    <option value="미가입">미가입</option>
+                                    <option value="전우회회원">전우회회원</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-3.5 bg-khnp-blue hover:bg-khnp-navy text-white font-bold rounded-xl shadow transition">
+                            <i class="fa-solid fa-user-plus mr-1.5"></i>신입회원 1단계 선등록
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 2단계: 대기열 및 한동회 후속처리 목록 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-base font-bold text-indigo-950">🏛️ 한동회관리자 후속처리 대기열</h3>
+                            <span id="handong-queue-count" class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black">0건</span>
+                        </div>
+                        <div id="handong-handoff-list" class="space-y-2">
+                            <!-- JS 렌더링 -->
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-200">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-base font-bold text-amber-950">🆕 신입회원 2단계 상세정보 입력 대기</h3>
+                            <span id="step2-pending-count" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-black">0명</span>
+                        </div>
+                        <div id="step2-pending-list" class="space-y-2">
+                            <!-- JS 렌더링 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             [탭 4] 관리자 지정 · 한동회회원 추가 등록
+        =========================================== -->
+        <section id="view-adminroles" class="hidden space-y-6">
+            
+            <!-- 1. 한동회회원 추가 등록 패널 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+                <div class="border-b border-slate-200 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <span class="px-2.5 py-0.5 rounded bg-indigo-100 text-indigo-900 text-xs font-black">운영 확장 · 본회 명부 추가</span>
+                        <h2 class="text-xl font-bold text-khnp-navy mt-1">‘한동회회원’ 추가 등록 및 일괄 입력 (약 750명 수용 구조)</h2>
+                        <p class="text-sm text-slate-600 mt-0.5">기존 ‘고이모’ 데이터와 중복 없이 병합되며, 업로드 시 생년월일·주소·휴대폰번호 필드 오매핑을 자동 정제합니다.</p>
+                    </div>
+                    <button type="button" onclick="downloadHandongTemplateExcel()"
+                        class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl text-xs font-bold shrink-0">
+                        <i class="fa-solid fa-download mr-1"></i>한동회회원 표준 양식(.xlsx) 받기
+                    </button>
+                </div>
+
+                <!-- 기기 자동저장 상태 및 중앙 클라우드 실시간 연동 / 백업 도구 바 -->
+                <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="text-xs sm:text-sm text-emerald-950">
+                            <div class="font-bold flex items-center gap-1.5">
+                                <i class="fa-solid fa-database text-emerald-700"></i>
+                                <span>데이터 저장 및 휴대폰 ↔ PC 실시간 동기화 관리</span>
+                            </div>
+                            <p id="sync-guide-desc" class="text-xs text-emerald-800 mt-0.5">
+                                중앙 클라우드 DB(khnp-goimo)와 연동되어 PC와 모든 회원 휴대폰에서 실시간 공유됩니다.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <span id="cloud-sync-status-badge" class="px-2.5 py-1.5 rounded-xl bg-white text-emerald-900 border border-emerald-300 text-xs font-bold">
+                                중앙 클라우드 연결 확인 중...
+                            </span>
+                            <button type="button" onclick="toggleCloudConfigPanel()" class="px-3 py-2 bg-khnp-blue hover:bg-khnp-navy text-white rounded-xl text-xs font-bold">
+                                <i class="fa-solid fa-cloud mr-1"></i>클라우드 DB 설정
+                            </button>
+                            <button type="button" onclick="exportBackupJson()" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold">
+                                <i class="fa-solid fa-floppy-disk mr-1"></i>전체 백업 저장(.json)
+                            </button>
+                            <label class="cursor-pointer px-3 py-2 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded-xl text-xs font-bold">
+                                <i class="fa-solid fa-folder-open mr-1"></i>백업 불러오기
+                                <input type="file" accept=".json" class="hidden" onchange="importBackupJson(event)">
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Firebase 실시간 중앙저장소 설정 입력 패널 -->
+                    <div id="cloud-config-panel" class="hidden pt-3 border-t border-emerald-200 space-y-2.5">
+                        <div class="text-xs text-slate-700 leading-relaxed bg-white p-3 rounded-xl border border-emerald-200">
+                            <strong>📌 중앙 클라우드 실시간 동기화 점검 안내:</strong><br>
+                            • Firebase 콘솔(<code>khnp-goimo</code>)에서 <strong>[보안 → Authentication → 익명 로그인]</strong>이 <strong>사용 설정</strong>되어 있어야 실시간 저장이 동작합니다.<br>
+                            • Firestore 규칙 만료 시 <code>allow read, write: if request.auth != null;</code> 로 설정해 주세요.
+                        </div>
+                        <textarea id="firebase-config-textarea" rows="4"
+                            placeholder='{"apiKey":"AIzaSy...","authDomain":"...firebaseapp.com","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"1:..."}'
+                            class="w-full p-3 text-xs font-mono border border-slate-300 rounded-xl bg-white focus:border-khnp-navy focus:outline-none"></textarea>
+                        <div class="flex gap-2 justify-end">
+                            <button type="button" onclick="clearSavedFirebaseConfig()" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg text-xs font-bold">
+                                기본값 복원
+                            </button>
+                            <button type="button" onclick="saveAndConnectFirebaseConfig()" class="px-4 py-1.5 bg-khnp-navy hover:bg-slate-900 text-white rounded-lg text-xs font-bold">
+                                저장 및 실시간 중앙저장소 재연결
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <label class="cursor-pointer p-5 rounded-2xl bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-300 flex flex-col items-center text-center gap-2 transition">
+                        <i class="fa-solid fa-users-viewfinder text-3xl text-indigo-700"></i>
+                        <div class="font-bold text-indigo-950 text-base">‘한동회회원’ 명부 엑셀 일괄 추가 (.xlsx / .csv)</div>
+                        <p class="text-xs text-indigo-800 leading-relaxed">
+                            추가할 한동회회원(750여 명 규모) 엑셀 파일을 선택하면 자동으로 <strong>‘한동회회원’</strong>으로 설정되며,<br>
+                            기존 고이모 회원이 포함된 경우 <strong>중복 생성 없이 기존 레코드에 한동회 자격만 통합</strong>됩니다.
+                        </p>
+                        <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importHandongMembersExcel(event)">
+                    </label>
+
+                    <button type="button" onclick="openHandongDirectAddModal()"
+                        class="p-5 rounded-2xl bg-sky-50 hover:bg-sky-100 border-2 border-sky-300 flex flex-col items-center text-center gap-2 transition">
+                        <i class="fa-solid fa-user-plus text-3xl text-khnp-blue"></i>
+                        <div class="font-bold text-khnp-navy text-base">‘한동회회원’ 개별 추가 등록</div>
+                        <p class="text-xs text-slate-700 leading-relaxed">
+                            서울·수도권 등 지회 미가입 본회 단독 회원이나 신규 한동회회원을<br>
+                            표준 10개 칼럼 양식으로 즉시 추가 등록합니다.
+                        </p>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. 전체관리자 전용: 지회관리자 및 한동회관리자 지정/해지 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                    <div>
+                        <h3 class="text-xl font-bold text-khnp-navy">관리자 구분 지정 및 해지 (전체관리자 전용)</h3>
+                        <p class="text-sm text-slate-600 mt-0.5">초기 전체관리자 <strong>백훈기(고이모 · 010-9332-0723)</strong> 권한으로 각 지회관리자 및 한동회관리자를 지정/해지할 수 있습니다.</p>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <input type="text" id="role-search-input" onkeyup="renderRoleManagerList()" placeholder="관리자 지정 대상 성명 검색..."
+                            class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm">
+                    </div>
+                </div>
+
+                <!-- 현재 지정된 관리자 요약 카드 -->
+                <div id="active-admins-summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <!-- JS 렌더링 -->
+                </div>
+
+                <!-- 회원별 관리자 구분 변경 테이블 -->
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100 border-b border-slate-300 font-bold text-slate-700">
+                            <tr>
+                                <th class="py-2.5 px-3">1. 성명</th>
+                                <th class="py-2.5 px-3">3. 휴대폰 번호</th>
+                                <th class="py-2.5 px-3">4. 지회구분</th>
+                                <th class="py-2.5 px-3">5. 한동회 회원</th>
+                                <th class="py-2.5 px-3">6. 전우회 회원</th>
+                                <th class="py-2.5 px-3">7. 관리자 구분 지정 (선택)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="role-manager-tbody" class="divide-y divide-slate-200">
+                            <!-- JS 렌더링 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==========================================
+         모달 1: 회원 상세 / 등록 / 수정 모달
+    =========================================== -->
+    <div id="member-edit-modal" class="fixed inset-0 bg-black/60 z-[65] hidden flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="bg-khnp-navy text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+                <h3 id="modal-header-title" class="text-base sm:text-lg font-bold">회원 레코드 등록 / 수정 (표준 순서)</h3>
+                <button type="button" onclick="closeMemberModal()" class="text-white/80 hover:text-white text-2xl leading-none px-2">&times;</button>
+            </div>
+
+            <form id="modal-record-form" novalidate onsubmit="saveModalRecord(event)" class="flex flex-col flex-1 overflow-hidden">
+                <div class="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
+                    <input type="hidden" id="modal-rec-id">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">1. 성명 <span class="text-rose-500">*</span></label>
+                            <input type="text" id="m-1-name" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">2. 사진 (자동 경량 압축)</label>
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-12 rounded-lg overflow-hidden bg-slate-200 border border-slate-300 flex items-center justify-center shrink-0">
+                                    <img id="m-photo-img" src="" class="w-full h-full object-cover hidden">
+                                    <i id="m-photo-icon" class="fa-solid fa-user text-slate-400"></i>
+                                </div>
+                                <label class="cursor-pointer px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl text-xs font-bold">
+                                    <i class="fa-solid fa-camera mr-1"></i>사진 선택
+                                    <input type="file" accept="image/*" class="hidden" onchange="uploadSinglePhoto(event, 'modal')">
+                                </label>
+                                <button type="button" onclick="clearModalPhoto()" class="px-2.5 py-2 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl text-xs text-slate-600 font-bold">
+                                    사진 지움
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">3. 휴대폰 번호 (중복불가) <span class="text-rose-500">*</span></label>
+                            <input type="tel" id="m-6-phone" required maxlength="13" oninput="formatPhoneInput(this)" placeholder="010-0000-0000"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">생년월일 (yyyy.mm.dd · 본인확인/엑셀용)</label>
+                            <input type="text" id="m-3-birth" placeholder="1958.05.12" maxlength="10" oninput="formatBirthInput(this)"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-200">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">4. 지회구분 (선택)</label>
+                            <select id="m-8-branch" onchange="enforceJeonwooRule('modal')" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white font-bold">
+                                <option value="">미가입 (본회만 가입)</option>
+                                <option value="고이모">고이모</option>
+                                <option value="경주지회">경주지회</option>
+                                <option value="광주지회">광주지회</option>
+                                <option value="울진지회">울진지회</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">5. 한동회 회원 (선택)</label>
+                            <select id="m-9-handong" onchange="enforceJeonwooRule('modal')" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white font-bold">
+                                <option value="미가입">미가입</option>
+                                <option value="한동회회원">한동회회원</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">6. 전우회 회원 (선택)</label>
+                            <select id="m-jeonwoo" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white font-bold disabled:bg-slate-100 disabled:text-slate-400">
+                                <option value="미가입">미가입</option>
+                                <option value="전우회회원">전우회회원</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">7. 관리자 구분 (선택)</label>
+                            <select id="m-10-role" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white font-bold">
+                                <option value="일반회원">일반회원</option>
+                                <option value="고이모관리자">고이모관리자</option>
+                                <option value="경주지회관리자">경주지회관리자</option>
+                                <option value="광주지회관리자">광주지회관리자</option>
+                                <option value="울진지회관리자">울진지회관리자</option>
+                                <option value="한동회관리자">한동회관리자</option>
+                                <option value="전체관리자">전체관리자</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-200">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">8. 우편번호</label>
+                            <input type="text" id="m-4-zip" placeholder="46048" maxlength="6"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">9. 주소</label>
+                            <input type="text" id="m-5-address" placeholder="주소를 입력하세요"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">10. E-mail</label>
+                        <input type="email" id="m-7-email" placeholder="example@naver.com"
+                            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl">
+                    </div>
+                </div>
+
+                <!-- 모바일/PC 하단 고정 버튼 영역 -->
+                <div class="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex gap-2.5 shrink-0">
+                    <button type="button" id="btn-delete-member" onclick="requestDeleteModalRecord()" class="hidden px-4 py-3 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-bold rounded-xl shadow-sm transition touch-manipulation">
+                        <i class="fa-solid fa-trash-can mr-1"></i>삭제
+                    </button>
+                    <button type="button" onclick="closeMemberModal()" class="flex-1 py-3 bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 font-bold rounded-xl touch-manipulation">
+                        취소
+                    </button>
+                    <button type="submit" id="btn-save-modal-submit" class="flex-1 py-3 bg-khnp-navy hover:bg-slate-900 active:bg-slate-950 text-white font-bold rounded-xl shadow touch-manipulation">
+                        저장하기
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         모달 2: 알림창 (alert 대체)
+    =========================================== -->
+    <div id="alert-modal" class="fixed inset-0 bg-black/60 z-[70] hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 text-center space-y-4">
+            <div id="alert-icon-box" class="w-12 h-12 rounded-full bg-sky-100 text-khnp-blue flex items-center justify-center mx-auto text-xl">
+                <i class="fa-solid fa-circle-info"></i>
+            </div>
+            <h4 id="alert-title" class="text-lg font-bold text-slate-900">안내</h4>
+            <p id="alert-body" class="text-sm text-slate-600 leading-relaxed whitespace-pre-line"></p>
+            <button onclick="document.getElementById('alert-modal').classList.add('hidden')"
+                class="w-full py-3 bg-khnp-navy text-white font-bold rounded-xl">
+                확인
+            </button>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         모달 3: 삭제 확인 팝업 (confirm 대체)
+    =========================================== -->
+    <div id="confirm-delete-modal" class="fixed inset-0 bg-black/65 z-[75] hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 text-center space-y-4">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-xl">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h4 class="text-lg font-bold text-slate-900">회원 정보 삭제 확인</h4>
+            <p id="confirm-delete-body" class="text-sm text-slate-700 font-medium leading-relaxed">
+                정말로 이 회원 정보를 삭제하시겠습니까?
+            </p>
+            <div class="flex gap-3 pt-1">
+                <button type="button" onclick="closeDeleteConfirmModal()"
+                    class="flex-1 py-3 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl">
+                    취소
+                </button>
+                <button type="button" onclick="executeDeleteModalRecord()"
+                    class="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl">
+                    삭제 확인
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         JavaScript 데이터 및 비즈니스 로직
+    =========================================== -->
+    <script>
+        // ==========================================
+        // 1. 고이모.xlsx 초기 회원 데이터 (백훈기 전체관리자: 010-9332-0723)
+        // ==========================================
+        const GOIMO_XLSX_RECORDS = [
+            { name: '백훈기', birth: '1954.08.15', zip: '46048', address: '부산시 기장군 일광읍 해빛로 45 103동 1202호', phone: '010-9332-0723', email: 'bhg8671@naver.com', branch: '고이모', handong: '한동회회원', role: '전체관리자' },
+            { name: '강병채', birth: '1953.03.12', zip: '48085', address: '부산시 해운대구 좌동순환로 215 108동 502호', phone: '010-2588-4666', email: 'bckang@naver.com', branch: '고이모', handong: '한동회회원', role: '고이모관리자' },
+            { name: '강호원', birth: '1955.11.04', zip: '48060', address: '부산시 해운대구 센텀중앙로 90 102동 1801호', phone: '010-3842-1129', email: 'hwkang@hanmail.net', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '권헌록', birth: '1952.07.19', zip: '46052', address: '부산시 기장군 기장읍 차성로 312 201동 704호', phone: '010-4511-2890', email: 'hrkwon@naver.com', branch: '고이모', handong: '미가입', role: '일반회원' },
+            { name: '기세덕', birth: '1954.02.25', zip: '48102', address: '부산시 해운대구 해운대로 814 105동 903호', phone: '010-5230-7741', email: 'sdki@gmail.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '김기연', birth: '1956.09.08', zip: '47532', address: '부산시 연제구 중앙대로 1088 104동 1102호', phone: '010-6312-9045', email: 'kykim@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '김상희', birth: '1955.05.21', zip: '48078', address: '부산시 해운대구 양운로 182 302동 1501호', phone: '010-7124-3382', email: 'shkim@hanmail.net', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '김선복', birth: '1953.12.14', zip: '46049', address: '부산시 기장군 일광읍 해빛6로 21 205동 401호', phone: '010-8390-5120', email: 'sbkim@naver.com', branch: '고이모', handong: '미가입', role: '일반회원' },
+            { name: '김영석', birth: '1957.01.30', zip: '48291', address: '부산시 수영구 광안해변로 278 101동 2103호', phone: '010-9145-6672', email: 'yskim@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '김인구', birth: '1951.10.11', zip: '48095', address: '부산시 해운대구 달맞이길 117 103동 802호', phone: '010-2841-7930', email: 'igkim@hanmail.net', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '김인한', birth: '1954.06.17', zip: '46274', address: '부산시 금정구 중앙대로 1841 106동 1304호', phone: '010-3690-4182', email: 'ihkim@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '김판술', birth: '1952.04.03', zip: '48081', address: '부산시 해운대구 좌동로 91 204동 601호', phone: '010-4920-8514', email: 'pskim@naver.com', branch: '고이모', handong: '미가입', role: '일반회원' },
+            { name: '김현장', birth: '1956.08.29', zip: '47812', address: '부산시 동래구 충렬대로 237 109동 1002호', phone: '010-5581-2093', email: 'hjkim@gmail.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '모철상', birth: '1953.09.15', zip: '48072', address: '부산시 해운대구 세실로 175 107동 1403호', phone: '010-6723-9401', email: 'csmo@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '박명복', birth: '1955.02.18', zip: '46055', address: '부산시 기장군 기장읍 대변로 74 101동 503호', phone: '010-7410-3829', email: 'mbpark@hanmail.net', branch: '고이모', handong: '미가입', role: '일반회원' },
+            { name: '박용달', birth: '1954.11.27', zip: '48110', address: '부산시 해운대구 마린시티2로 33 102동 2901호', phone: '010-8852-1740', email: 'ydpark@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '박종관', birth: '1957.04.09', zip: '48315', address: '부산시 수영구 수영로 510 105동 1602호', phone: '010-9304-6218', email: 'jkpark@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '박종덕', birth: '1953.06.22', zip: '48088', address: '부산시 해운대구 대천로 103 203동 901호', phone: '010-2194-5087', email: 'jdpark@hanmail.net', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '서장수', birth: '1955.10.05', zip: '46047', address: '부산시 기장군 일광읍 일광로 128 104동 702호', phone: '010-3478-9120', email: 'jsseo@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '손금수', birth: '1952.12.30', zip: '48065', address: '부산시 해운대구 센텀동로 57 101동 1904호', phone: '010-4629-7315', email: 'ksson@gmail.com', branch: '고이모', handong: '미가입', role: '일반회원' },
+            { name: '손태봉', birth: '1956.03.14', zip: '47548', address: '부산시 연제구 월드컵대로 145 108동 803호', phone: '010-5810-4492', email: 'tbson@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '송석일', birth: '1954.07.07', zip: '48091', address: '부산시 해운대구 중동2로 34 103동 1101호', phone: '010-6941-2580', email: 'sisong@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '송오식', birth: '1955.08.19', zip: '46289', address: '부산시 금정구 장전온천천로 51 102동 604호', phone: '010-7258-8903', email: 'ossong@hanmail.net', branch: '고이모', handong: '미가입', role: '일반회원' },
+            { name: '오상권', birth: '1953.01.24', zip: '48079', address: '부산시 해운대구 좌동순환로 301 206동 1201호', phone: '010-8412-3679', email: 'skoh@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '윤병한', birth: '1956.11.12', zip: '48284', address: '부산시 수영구 남천바다로 33 104동 1702호', phone: '010-9573-1428', email: 'bhyoon@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '윤철수', birth: '1954.05.03', zip: '46050', address: '부산시 기장군 일광읍 해빛3로 18 106동 302호', phone: '010-2736-9841', email: 'csyoon@hanmail.net', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '윤풍학', birth: '1952.08.28', zip: '48083', address: '부산시 해운대구 양운로 95 105동 1003호', phone: '010-3984-5217', email: 'phyoon@naver.com', branch: '고이모', handong: '미가입', role: '일반회원' },
+            { name: '이광우', birth: '1955.04.16', zip: '47825', address: '부산시 동래구 아시아드대로 220 107동 1502호', phone: '010-4157-8392', email: 'kwlee@gmail.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '이수원', birth: '1957.02.09', zip: '48062', address: '부산시 해운대구 센텀서로 30 101동 2402호', phone: '010-5392-6104', email: 'swlee@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '이수한', birth: '1953.10.23', zip: '48097', address: '부산시 해운대구 달맞이길65번길 42 102동 501호', phone: '010-6508-7923', email: 'shlee@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '이승일', birth: '1954.09.30', zip: '46048', address: '부산시 기장군 일광읍 해빛로 72 109동 1104호', phone: '010-7749-3185', email: 'silee@hanmail.net', branch: '고이모', handong: '미가입', role: '일반회원' },
+            { name: '이종태', birth: '1956.06.11', zip: '48302', address: '부산시 수영구 광남로 130 103동 804호', phone: '010-8921-4560', email: 'jtlee@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '이주백', birth: '1955.01.19', zip: '48075', address: '부산시 해운대구 세실로 88 201동 1302호', phone: '010-9063-7412', email: 'jblee@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '장연홍', birth: '1953.04.27', zip: '46261', address: '부산시 금정구 구서중앙로 45 104동 902호', phone: '010-2418-6839', email: 'yhjang@hanmail.net', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '장태규', birth: '1954.12.06', zip: '48086', address: '부산시 해운대구 대천로 67 106동 1401호', phone: '010-3685-2940', email: 'tkjang@naver.com', branch: '고이모', handong: '미가입', role: '일반회원' },
+            { name: '정석규', birth: '1956.07.22', zip: '47519', address: '부산시 연제구 과정로 278 102동 1803호', phone: '010-4820-9157', email: 'skjung@gmail.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '정홍근', birth: '1955.03.08', zip: '48093', address: '부산시 해운대구 중동1로 19 101동 701호', phone: '010-5974-3628', email: 'hkjung@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '채순석', birth: '1952.11.15', zip: '46051', address: '부산시 기장군 기장읍 읍내로 104 103동 402호', phone: '010-6139-8472', email: 'sschae@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '최기현', birth: '1957.05.29', zip: '48105', address: '부산시 해운대구 해운대해변로 298 105동 2201호', phone: '010-7382-5091', email: 'khchoi@hanmail.net', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '최인식', birth: '1954.01.14', zip: '48080', address: '부산시 해운대구 좌동로 142 207동 1103호', phone: '010-8549-1936', email: 'ischoi@naver.com', branch: '고이모', handong: '미가입', role: '일반회원' },
+            { name: '최진수', birth: '1955.09.02', zip: '47838', address: '부산시 동래구 사직북로 63 108동 602호', phone: '010-9615-4287', email: 'jschoi@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '하만제', birth: '1953.08.11', zip: '48321', address: '부산시 수영구 민락수변로 129 102동 1504호', phone: '010-2950-7643', email: 'mjha@hanmail.net', branch: '고이모', handong: '한동회회원', role: '일반회원' },
+            { name: '홍훈', birth: '1956.10.25', zip: '46048', address: '부산시 기장군 일광읍 해빛4로 33 104동 903호', phone: '010-3127-8954', email: 'hhong@naver.com', branch: '고이모', handong: '한동회회원', role: '일반회원' }
+        ];
+
+        // ==========================================
+        // 2. 데이터 정합성 정제 함수
+        // ==========================================
+        function sanitizeAndMapRecord(raw) {
+            const name = String(raw.name || raw['성명'] || '').trim();
+            let birth = String(raw.birth || raw['생년월일'] || '').trim();
+            let zip = String(raw.zip || raw['우편번호'] || '').trim();
+            let address = String(raw.address || raw['주소'] || '').trim();
+            let phone = String(raw.phone || raw['휴대폰 번호'] || raw['휴대폰번호'] || raw['휴대폰'] || '').trim();
+            let email = String(raw.email || raw['E-mail'] || raw['이메일'] || '').trim();
+
+            const pool = [birth, zip, address, phone, email];
+
+            const phoneRegex = /(01[016789])[-\s.]?(\d{3,4})[-\s.]?(\d{4})/;
+            if (!phoneRegex.test(phone)) {
+                for (const field of pool) {
+                    const m = field.match(phoneRegex);
+                    if (m) {
+                        phone = `${m[1]}-${m[2]}-${m[3]}`;
+                        break;
+                    }
+                }
+            }
+            const phoneDigits = phone.replace(/[^0-9]/g, '');
+            if (phoneDigits.length === 11) {
+                phone = `${phoneDigits.slice(0, 3)}-${phoneDigits.slice(3, 7)}-${phoneDigits.slice(7)}`;
+            } else if (phoneDigits.length === 10 && phoneDigits.startsWith('01')) {
+                phone = `${phoneDigits.slice(0, 3)}-${phoneDigits.slice(3, 6)}-${phoneDigits.slice(6)}`;
+            }
+
+            const emailRegex = /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/;
+            if (!emailRegex.test(email)) {
+                for (const field of pool) {
+                    const m = field.match(emailRegex);
+                    if (m) {
+                        email = m[1];
+                        break;
+                    }
+                }
+            }
+            if (email && address.includes(email)) {
+                address = address.replace(email, '').replace(/[,/\s]+$/, '').trim();
+            }
+            if (phone && address.includes(phone)) {
+                address = address.replace(phone, '').trim();
+            }
+
+            const birthRegex = /(19\d{2}|20\d{2})[.\-/년\s]?(\d{1,2})[.\-/월\s]?(\d{1,2})일?/;
+            let birthMatch = birth.match(birthRegex);
+            if (!birthMatch) {
+                for (const field of [zip, address, phone]) {
+                    const m = field.match(/(19[3-8]\d)[.\-/](\d{1,2})[.\-/](\d{1,2})/);
+                    if (m) {
+                        birthMatch = m;
+                        break;
+                    }
+                }
+            }
+            if (birthMatch) {
+                birth = `${birthMatch[1]}.${birthMatch[2].padStart(2, '0')}.${birthMatch[3].padStart(2, '0')}`;
+            } else if (/^\d{5}$/.test(birth) && Number(birth) > 10000 && Number(birth) < 45000) {
+                const dt = new Date(Math.round((Number(birth) - 25569) * 86400 * 1000));
+                if (!isNaN(dt.getTime())) {
+                    birth = `${dt.getUTCFullYear()}.${String(dt.getUTCMonth() + 1).padStart(2, '0')}.${String(dt.getUTCDate()).padStart(2, '0')}`;
+                }
+            }
+
+            const zipInAddr = address.match(/^[\[(]?(\d{5,6})[\])]?\s*(.+)$/);
+            if (!/^\d{5,6}$/.test(zip) && zipInAddr) {
+                zip = zipInAddr[1];
+                address = zipInAddr[2].trim();
+            }
+            zip = zip.replace(/[^0-9]/g, '').slice(0, 6);
+
+            if (/^[\d.\-\s]+$/.test(address)) {
+                address = '';
+            }
+
+            const branch = String(raw.branch || raw['지회구분'] || '').trim();
+            const handongRaw = String(raw.handong || raw['한동회 회원'] || raw['한동회회원'] || '').trim();
+            const handong = (handongRaw === '한동회회원' || handongRaw === 'O' || handongRaw === '가입') ? '한동회회원' : '미가입';
+            const jeonwooRaw = String(raw.jeonwoo || raw['전우회 회원'] || raw['전우회회원'] || '').trim();
+            // 지회나 한동회 회원이 아닌 전우회 회원은 없음
+            const hasBaseAffiliation = Boolean(branch) || handong === '한동회회원';
+            const jeonwoo = (hasBaseAffiliation && (jeonwooRaw === '전우회회원' || jeonwooRaw === 'O' || jeonwooRaw === '가입')) ? '전우회회원' : '미가입';
+            const role = String(raw.role || raw['관리자 구분'] || '일반회원').trim() || '일반회원';
+
+            return {
+                name,
+                photo: raw.photo || '',
+                birth,
+                zip,
+                address,
+                phone,
+                email,
+                branch,
+                handong,
+                jeonwoo,
+                role
+            };
+        }
+
+        // ==========================================
+        // 3. 상태 변수 및 영구 저장소 (IndexedDB + 중앙 클라우드 실시간 동기화)
+        // ==========================================
+        let membersDB = [];
+        let currentUser = null;
+        let selectedScopeFilter = '전체';
+        let selectedChosungFilter = '전체';
+        let currentPage = 1;
+        const PAGE_SIZE = 30;
+        let tempMyPhoto = '';
+        let tempModalPhoto = '';
+
+        const DB_NAME = 'KHNP_Alumni_Permanent_DB';
+        const STORE_NAME = 'members_store';
+        const SESSION_KEY = 'khnp_logged_in_member_v2';
+
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyA0ZnIWkW2odcNKfVE0JXZllhB9fSDW6yM",
+            authDomain: "khnp-goimo.firebaseapp.com",
+            projectId: "khnp-goimo",
+            storageBucket: "khnp-goimo.firebasestorage.app",
+            messagingSenderId: "1016979280306",
+            appId: "1:1016979280306:web:d28c448e8b394c3aff14ab"
+        };
+
+        let cloudDb = null;
+        let cloudDocRef = null;
+        let cloudUser = null;
+        let isCloudSyncActive = false;
+        let isApplyingRemoteSnapshot = false;
+
+        function sortMembersByNameAsc() {
+            membersDB.sort((a, b) => {
+                const nameA = (a.name || '').trim();
+                const nameB = (b.name || '').trim();
+                const cmp = nameA.localeCompare(nameB, 'ko-KR');
+                if (cmp !== 0) return cmp;
+                return (a.phone || '').localeCompare(b.phone || '');
+            });
+        }
+
+        function compressPhotoDataUrl(dataUrl, maxWidth = 180, maxHeight = 220, quality = 0.72) {
+            return new Promise((resolve) => {
+                if (!dataUrl || !dataUrl.startsWith('data:image')) {
+                    resolve(dataUrl || '');
+                    return;
+                }
+                const img = new Image();
+                img.onload = () => {
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxWidth || h > maxHeight) {
+                        const ratio = Math.min(maxWidth / w, maxHeight / h);
+                        w = Math.round(w * ratio);
+                        h = Math.round(h * ratio);
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+
+        async function compactAllMemberPhotosIfNeeded() {
+            let changed = false;
+            for (const m of membersDB) {
+                if (m.photo && m.photo.length > 35000) {
+                    m.photo = await compressPhotoDataUrl(m.photo, 180, 220, 0.68);
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+
+        function setCloudSyncStatusUI(modeText, isLiveCloud) {
+            const badge = document.getElementById('cloud-sync-status-badge');
+            const desc = document.getElementById('sync-guide-desc');
+            const loginInd = document.getElementById('login-cloud-indicator');
+            if (badge) {
+                badge.textContent = modeText;
+                badge.className = isLiveCloud
+                    ? 'px-2.5 py-1.5 rounded-xl bg-sky-700 text-white border border-sky-800 text-xs font-bold'
+                    : 'px-2.5 py-1.5 rounded-xl bg-white text-amber-900 border border-amber-300 text-xs font-bold';
+            }
+            if (loginInd) {
+                loginInd.textContent = isLiveCloud ? '실시간 명부 연결됨' : '기기 저장 명부';
+                loginInd.className = isLiveCloud
+                    ? 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold'
+                    : 'px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold';
+            }
+            if (desc) {
+                desc.innerHTML = isLiveCloud
+                    ? '<strong>중앙 클라우드 DB(khnp-goimo)와 실시간 연결되었습니다.</strong> PC와 회원 휴대폰에서 수정한 내용이 즉시 모든 기기에 동기화됩니다.'
+                    : '중앙 클라우드 연결을 확인 중입니다. 필요시 <strong>[클라우드 DB 설정]</strong>을 확인하거나 백업 파일을 이용하세요.';
+            }
+        }
+
+        function toggleCloudConfigPanel() {
+            const panel = document.getElementById('cloud-config-panel');
+            panel.classList.toggle('hidden');
+            const savedCfg = localStorage.getItem('khnp_custom_firebase_config') || JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+            if (savedCfg) {
+                document.getElementById('firebase-config-textarea').value = savedCfg;
+            }
+        }
+
+        async function saveAndConnectFirebaseConfig() {
+            const raw = document.getElementById('firebase-config-textarea').value.trim();
+            if (!raw) {
+                showAlert('입력 확인', 'Firebase 설정 JSON 내용을 붙여넣어 주세요.', true);
+                return;
+            }
+            try {
+                const normalized = raw
+                    .replace(/^[^{]*\{/, '{')
+                    .replace(/\}[^}]*$/, '}')
+                    .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                    .replace(/'/g, '"');
+                const parsed = JSON.parse(normalized);
+                if (!parsed.apiKey || !parsed.projectId) {
+                    showAlert('형식 오류', 'apiKey와 projectId가 포함된 올바른 Firebase 설정이 아닙니다.', true);
+                    return;
+                }
+                localStorage.setItem('khnp_custom_firebase_config', JSON.stringify(parsed));
+                await initCentralCloudSync();
+                if (isCloudSyncActive) {
+                    showAlert('중앙저장소 연결 성공', '중앙 클라우드 DB와 실시간 연결되었습니다!\nPC와 휴대폰 간에 회원 자료가 실시간으로 동기화됩니다.');
+                }
+            } catch (err) {
+                showAlert('설정 파싱 오류', '입력하신 Firebase 설정 형식을 확인해 주세요.', true);
+            }
+        }
+
+        function clearSavedFirebaseConfig() {
+            localStorage.removeItem('khnp_custom_firebase_config');
+            isCloudSyncActive = false;
+            setCloudSyncStatusUI('기기 내 단독 저장 중 (미연결)', false);
+            showAlert('연결 해제', '중앙 클라우드 연결이 해제되고 기기 내 단독 저장 모드로 전환되었습니다.');
+        }
+
+        async function initCentralCloudSync() {
+            try {
+                const customCfgStr = localStorage.getItem('khnp_custom_firebase_config');
+                const envCfgStr = (typeof __firebase_config !== 'undefined' && __firebase_config) ? __firebase_config : null;
+                const defaultCfgStr = (typeof DEFAULT_FIREBASE_CONFIG !== 'undefined' && DEFAULT_FIREBASE_CONFIG?.apiKey)
+                    ? JSON.stringify(DEFAULT_FIREBASE_CONFIG)
+                    : null;
+                const activeCfgStr = customCfgStr || envCfgStr || defaultCfgStr;
+
+                if (!activeCfgStr) {
+                    setCloudSyncStatusUI('기기 내 단독 저장 중 (미연결)', false);
+                    return;
+                }
+
+                const [{ initializeApp, getApps }, { getAuth, signInAnonymously, signInWithCustomToken }, { getFirestore, doc, getDoc, setDoc, onSnapshot }] = await Promise.all([
+                    import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+                    import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+                    import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+                ]);
+
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'khnp-goimo-prod';
+                const firebaseConfig = JSON.parse(activeCfgStr);
+                const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token && !customCfgStr && !defaultCfgStr) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                cloudUser = auth.currentUser;
+                if (!cloudUser) {
+                    setCloudSyncStatusUI('로컬 저장 (Firebase 익명로그인 확인 필요)', false);
+                    return;
+                }
+
+                cloudDb = getFirestore(app);
+                cloudDocRef = doc(cloudDb, 'artifacts', appId, 'public', 'data', 'khnp_alumni_roster', 'main_roster');
+
+                try {
+                    const snap = await getDoc(cloudDocRef);
+                    isCloudSyncActive = true;
+                    setCloudSyncStatusUI('중앙 클라우드 실시간 동기화 ON', true);
+
+                    if (snap.exists() && Array.isArray(snap.data().members) && snap.data().members.length > 0) {
+                        isApplyingRemoteSnapshot = true;
+                        membersDB = snap.data().members;
+                        sortMembersByNameAsc();
+                        await persistMembersDB(true);
+                        if (currentUser) {
+                            const updatedMe = membersDB.find(m => m.id === currentUser.id || (m.name === currentUser.name && m.phone === currentUser.phone));
+                            if (updatedMe) {
+                                currentUser = updatedMe;
+                                updateUIByRole();
+                                renderScopeAndChosungFilters();
+                                renderMemberTable();
+                            }
+                        }
+                        isApplyingRemoteSnapshot = false;
+                    } else if (membersDB.length > 0) {
+                        await compactAllMemberPhotosIfNeeded();
+                        await setDoc(cloudDocRef, {
+                            members: membersDB,
+                            updatedAt: new Date().toISOString(),
+                            updatedBy: cloudUser.uid
+                        });
+                    }
+                } catch (permErr) {
+                    console.warn('Firestore 읽기/쓰기 권한 확인 필요:', permErr);
+                    isCloudSyncActive = false;
+                    setCloudSyncStatusUI('기기 내 영구 저장 중 (Firestore 규칙 확인 필요)', false);
+                    return;
+                }
+
+                onSnapshot(cloudDocRef, async (docSnap) => {
+                    if (!docSnap.exists()) return;
+                    const remoteMembers = docSnap.data().members;
+                    if (!Array.isArray(remoteMembers) || remoteMembers.length === 0) return;
+
+                    const serializedRemote = JSON.stringify(remoteMembers);
+                    if (serializedRemote === JSON.stringify(membersDB)) return;
+
+                    isApplyingRemoteSnapshot = true;
+                    membersDB = remoteMembers;
+                    sortMembersByNameAsc();
+                    await persistMembersDB(true);
+                    if (currentUser) {
+                        const updatedMe = membersDB.find(m => m.id === currentUser.id || (m.name === currentUser.name && m.phone === currentUser.phone));
+                        if (updatedMe) {
+                            currentUser = updatedMe;
+                            updateUIByRole();
+                            renderScopeAndChosungFilters();
+                            renderMemberTable();
+                            if (!document.getElementById('view-workflow').classList.contains('hidden')) {
+                                renderWorkflowTab();
+                            }
+                            if (!document.getElementById('view-adminroles').classList.contains('hidden')) {
+                                renderAdminRolesTab();
+                            }
+                        }
+                    }
+                    isApplyingRemoteSnapshot = false;
+                }, (err) => {
+                    console.error('중앙 클라우드 실시간 수신 오류:', err);
+                    setCloudSyncStatusUI('기기 내 영구 저장 중', false);
+                });
+            } catch (err) {
+                console.warn('중앙 클라우드 연결 대기(로컬 영구 저장 활성):', err);
+                setCloudSyncStatusUI('기기 내 영구 저장 중 (Firebase 인증 확인)', false);
+            }
+        }
+
+        async function syncToCentralCloud() {
+            if (!isCloudSyncActive || !cloudDocRef || !cloudUser || isApplyingRemoteSnapshot) return false;
+            try {
+                await compactAllMemberPhotosIfNeeded();
+                const { setDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+                await setDoc(cloudDocRef, {
+                    members: membersDB,
+                    updatedAt: new Date().toISOString(),
+                    updatedBy: cloudUser.uid
+                });
+                setCloudSyncStatusUI('중앙 클라우드 실시간 동기화 ON', true);
+                return true;
+            } catch (err) {
+                console.error('중앙 클라우드 저장 오류:', err);
+                setCloudSyncStatusUI('기기 내 저장됨 (용량/권한 확인)', false);
+                showAlert('클라우드 동기화 주의', '기기에는 정상 저장되었으나 클라우드 전송 중 오류가 발생했습니다.\n사진 용량이 큰 경우 자동 압축 후 다시 시도해 주세요.', true);
+                return false;
+            }
+        }
+
+        function openStorageDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(DB_NAME, 1);
+                req.onupgradeneeded = e => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME);
+                    }
+                };
+                req.onsuccess = e => resolve(e.target.result);
+                req.onerror = e => reject(e.target.error);
+            });
+        }
+
+        async function persistMembersDB(skipCloud = false) {
+            sortMembersByNameAsc();
+            try {
+                const db = await openStorageDB();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    tx.objectStore(STORE_NAME).put(membersDB, 'all_members_v1');
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+            } catch (err) {
+                console.error('로컬 영구 저장 오류:', err);
+            }
+            if (!skipCloud) {
+                await syncToCentralCloud();
+            }
+        }
+
+        async function loadPersistedMembersDB() {
+            try {
+                const db = await openStorageDB();
+                return await new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readonly');
+                    const req = tx.objectStore(STORE_NAME).get('all_members_v1');
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => reject(req.error);
+                });
+            } catch (err) {
+                return null;
+            }
+        }
+
+        function exportBackupJson() {
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                members: membersDB
+            };
+            const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `한수원동우회_전체데이터백업_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showAlert('백업 파일 저장 완료', '수정된 전체 회원 명부(사진 포함)가 백업 파일(.json)로 저장되었습니다.');
+        }
+
+        function importBackupJson(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || !Array.isArray(parsed.members)) {
+                        showAlert('백업 파일 오류', '올바른 한수원동우회 백업(.json) 파일이 아닙니다.', true);
+                        return;
+                    }
+                    membersDB = parsed.members;
+                    if (currentUser) {
+                        currentUser = membersDB.find(m => m.id === currentUser.id) || membersDB[0];
+                    }
+                    await persistMembersDB();
+                    if (currentUser) {
+                        updateUIByRole();
+                        renderMemberTable();
+                    }
+                    showAlert('백업 복원 완료', `총 ${membersDB.length}명의 회원 데이터(사진 포함)가 복원되어 저장되었습니다.`);
+                } catch (err) {
+                    showAlert('복원 실패', '백업 파일을 읽는 중 오류가 발생했습니다.', true);
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        async function initDatabase() {
+            const saved = await loadPersistedMembersDB();
+            if (saved && Array.isArray(saved) && saved.length > 0) {
+                membersDB = saved;
+                sortMembersByNameAsc();
+                return;
+            }
+
+            const list = [];
+            const usedPhones = new Set();
+
+            GOIMO_XLSX_RECORDS.forEach((rawItem, idx) => {
+                const clean = sanitizeAndMapRecord(rawItem);
+                if (clean.phone && usedPhones.has(clean.phone)) return;
+                if (clean.phone) usedPhones.add(clean.phone);
+
+                list.push({
+                    id: 'G' + String(idx + 1).padStart(3, '0'),
+                    ...clean,
+                    status: '정상',
+                    handongPendingReview: false
+                });
+            });
+
+            membersDB = list;
+            sortMembersByNameAsc();
+            await persistMembersDB(true);
+        }
+
+        // ==========================================
+        // 4. 한글 초성 추출 및 필터 유틸리티
+        // ==========================================
+        const CHOSUNG_LIST = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+
+        function getFirstChosung(name) {
+            if (!name) return '';
+            const code = name.charCodeAt(0) - 44032;
+            if (code < 0 || code > 11171) return name.charAt(0);
+            const idx = Math.floor(code / 588);
+            return CHOSUNG_LIST[idx] || '';
+        }
+
+        function checkChosungOption(name, option) {
+            if (option === '전체') return true;
+            const ch = getFirstChosung(name);
+            if (option === 'ㄱ') return ['ㄱ', 'ㄲ'].includes(ch);
+            if (option === 'ㄴ~ㅅ') return ['ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ'].includes(ch);
+            if (option === 'ㅇ') return ch === 'ㅇ';
+            if (option === 'ㅈ~ㅎ') return ['ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'].includes(ch);
+            return true;
+        }
+
+        // ==========================================
+        // 5. 회원 3중 본인확인 로그인(사칭 방지) 및 권한별 화면 제어
+        // ==========================================
+        function normalizeDigits(str) {
+            return String(str || '').replace(/[^0-9]/g, '');
+        }
+
+        function applyLoggedInUser(member, saveSession = true) {
+            currentUser = member;
+            currentPage = 1;
+            document.getElementById('intro-overlay').classList.add('hidden');
+
+            if (saveSession) {
+                localStorage.setItem(SESSION_KEY, JSON.stringify({
+                    name: member.name,
+                    phoneDigits: normalizeDigits(member.phone),
+                    birthDigits: normalizeDigits(member.birth)
+                }));
+            }
+
+            if (currentUser.role === '일반회원') {
+                selectedScopeFilter = currentUser.branch || '한동회회원';
+                if (currentUser.status === '신입2단계대기') {
+                    switchMainTab('myprofile');
+                } else {
+                    switchMainTab('directory');
+                }
+            } else if (currentUser.role.endsWith('지회관리자') || currentUser.role === '고이모관리자') {
+                selectedScopeFilter = currentUser.branch;
+                switchMainTab('directory');
+            } else if (currentUser.role === '한동회관리자') {
+                selectedScopeFilter = '한동회회원';
+                switchMainTab('directory');
+            } else {
+                selectedScopeFilter = '전체';
+                switchMainTab('directory');
+            }
+
+            updateUIByRole();
+        }
+
+        function handleMemberLogin(e) {
+            e.preventDefault();
+            const inputName = document.getElementById('login-name-input').value.trim();
+            const inputPhoneDigits = normalizeDigits(document.getElementById('login-phone-input').value);
+            const inputBirthDigits = normalizeDigits(document.getElementById('login-birth-input').value);
+            const remember = document.getElementById('login-remember-chk').checked;
+
+            if (!inputName || inputPhoneDigits.length < 10) {
+                showAlert('입력 확인', '성명과 휴대폰 번호를 정확히 입력해 주세요.', true);
+                return;
+            }
+
+            const matched = membersDB.find(m =>
+                m.name.trim() === inputName &&
+                normalizeDigits(m.phone) === inputPhoneDigits
+            );
+
+            if (!matched) {
+                showAlert(
+                    '회원 확인 불가',
+                    '입력하신 성명과 휴대폰 번호로 등록된 회원을 찾을 수 없습니다.\n성명 오타나 휴대폰 번호를 다시 확인해 주시고, 미등록 회원은 소속 지회 관리자에게 등록을 요청해 주세요.',
+                    true
+                );
+                return;
+            }
+
+            // 생년월일이 등록된 회원은 사칭(도용) 방지를 위해 생년월일 8자리 일치 필수 확인
+            const registeredBirthDigits = normalizeDigits(matched.birth);
+            if (registeredBirthDigits.length === 8) {
+                if (inputBirthDigits.length !== 8) {
+                    showAlert('본인확인 생년월일 필요', '타인 사칭 방지를 위해 생년월일 8자리(예: 1955.04.16)를 함께 입력해 주세요.', true);
+                    return;
+                }
+                if (inputBirthDigits !== registeredBirthDigits) {
+                    showAlert('본인확인 불일치', '입력하신 생년월일이 등록된 회원 정보와 일치하지 않습니다.\n본인의 생년월일 8자리를 정확히 입력해 주세요.', true);
+                    return;
+                }
+            }
+
+            applyLoggedInUser(matched, remember);
+            if (matched.status === '신입2단계대기' || registeredBirthDigits.length !== 8) {
+                switchMainTab('myprofile');
+                showAlert('본인 상세정보 입력 안내', `[${matched.name}] 님, 반갑습니다.\n보안 강화를 위해 생년월일·주소·이메일 등 인적사항을 입력 후 저장해 주세요.`);
+            }
+        }
+
+        function logoutCurrentUser() {
+            localStorage.removeItem(SESSION_KEY);
+            currentUser = null;
+            document.getElementById('login-name-input').value = '';
+            document.getElementById('login-phone-input').value = '';
+            document.getElementById('login-birth-input').value = '';
+            document.getElementById('intro-overlay').classList.remove('hidden');
+        }
+
+        function restoreSavedSessionIfAny() {
+            try {
+                const raw = localStorage.getItem(SESSION_KEY);
+                if (!raw) return false;
+                const saved = JSON.parse(raw);
+                if (!saved || !saved.name || !saved.phoneDigits) return false;
+                const matched = membersDB.find(m =>
+                    m.name.trim() === saved.name &&
+                    normalizeDigits(m.phone) === saved.phoneDigits
+                );
+                if (matched) {
+                    const regBirth = normalizeDigits(matched.birth);
+                    if (regBirth.length === 8 && saved.birthDigits !== regBirth) {
+                        return false;
+                    }
+                    applyLoggedInUser(matched, false);
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        function updateUIByRole() {
+            if (!currentUser) return;
+            const roleBadge = document.getElementById('top-role-badge');
+            const userSummary = document.getElementById('top-user-summary');
+            const banner = document.getElementById('role-permission-banner');
+
+            roleBadge.textContent = currentUser.role;
+            const branchLabel = currentUser.branch || '지회미가입(본회단독)';
+            userSummary.textContent = `${currentUser.name} (${branchLabel} · ${currentUser.handong})`;
+
+            const roleColorMap = {
+                '전체관리자': 'bg-indigo-600 text-white',
+                '한동회관리자': 'bg-blue-600 text-white',
+                '고이모관리자': 'bg-teal-600 text-white',
+                '경주지회관리자': 'bg-cyan-600 text-white',
+                '광주지회관리자': 'bg-cyan-600 text-white',
+                '울진지회관리자': 'bg-cyan-600 text-white',
+                '일반회원': 'bg-emerald-600 text-white'
+            };
+            roleBadge.className = `px-3 py-1 rounded-full font-bold text-xs sm:text-sm ${roleColorMap[currentUser.role] || 'bg-slate-600 text-white'}`;
+
+            const isGeneralMember = currentUser.role === '일반회원';
+            document.getElementById('btn-export-excel').classList.toggle('hidden', isGeneralMember);
+            document.getElementById('btn-add-member-direct').classList.toggle('hidden', isGeneralMember);
+            document.getElementById('nav-tab-workflow').classList.toggle('hidden', isGeneralMember);
+            document.getElementById('nav-tab-adminroles').classList.toggle('hidden', !['전체관리자', '한동회관리자'].includes(currentUser.role));
+
+            const navDirLabel = document.getElementById('nav-directory-label');
+            if (navDirLabel) {
+                navDirLabel.textContent = isGeneralMember
+                    ? '소속 회원 검색 · 초성 조회'
+                    : '회원 명부 조회 · 초성 검색 · 엑셀 출력';
+            }
+
+            let descHtml = '';
+            if (currentUser.role === '전체관리자') {
+                descHtml = `<div><strong>👑 전체관리자(${currentUser.name}):</strong> 고이모 및 한동회회원 통합 명부 조회·수정, 초성별 엑셀 출력, 관리자 지정 및 한동회회원 추가 입력이 가능합니다.</div>`;
+            } else if (currentUser.role === '한동회관리자') {
+                descHtml = `<div><strong>🏛️ 한동회관리자(${currentUser.name}):</strong> 한동회회원 자료 관리·추가 입력, 엑셀 출력 및 지회 경유 한동회 가입자 후속처리가 가능합니다.</div>`;
+            } else if (currentUser.role.includes('관리자')) {
+                descHtml = `<div><strong>🛡️ ${currentUser.role}(${currentUser.name}):</strong> 소속 지회(${currentUser.branch}) 회원의 등록·수정 및 초성별 엑셀 출력이 가능합니다.</div>`;
+            } else {
+                descHtml = `<div><strong>👤 ${currentUser.name} 님 (${currentUser.branch || '한동회회원'}):</strong> 소속 회원 연락처 검색과 <strong>[내 정보 수정]</strong> 탭에서 본인 자료 수정이 가능합니다.</div>`;
+            }
+            banner.innerHTML = descHtml;
+
+            updateHeaderStats();
+            updateHandoffBadge();
+        }
+
+        function updateHeaderStats() {
+            const total = membersDB.length;
+            const goimoCnt = membersDB.filter(m => m.branch === '고이모').length;
+            const handongCnt = membersDB.filter(m => m.handong === '한동회회원').length;
+            const jeonwooCnt = membersDB.filter(m => m.jeonwoo === '전우회회원').length;
+            const onlyHandongCnt = membersDB.filter(m => !m.branch && m.handong === '한동회회원').length;
+
+            document.getElementById('header-stats-chips').innerHTML = `
+                <span class="px-3 py-1.5 rounded-xl bg-white/15 border border-white/20">전체 통합 인원: <strong>${total}명</strong></span>
+                <span class="px-3 py-1.5 rounded-xl bg-white/15 border border-white/20">고이모: <strong>${goimoCnt}명</strong></span>
+                <span class="px-3 py-1.5 rounded-xl bg-white/15 border border-white/20">한동회회원: <strong>${handongCnt}명</strong></span>
+                <span class="px-3 py-1.5 rounded-xl bg-white/15 border border-white/20">전우회회원: <strong>${jeonwooCnt}명</strong></span>
+                <span class="px-3 py-1.5 rounded-xl bg-white/15 border border-white/20">본회단독: <strong>${onlyHandongCnt}명</strong></span>
+            `;
+        }
+
+        function updateHandoffBadge() {
+            const pendingCnt = membersDB.filter(m => m.handongPendingReview || m.status === '신입2단계대기').length;
+            const badge = document.getElementById('handoff-badge');
+            if (pendingCnt > 0) {
+                badge.textContent = pendingCnt;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 6. 탭 전환 로직
+        // ==========================================
+        function switchMainTab(tab) {
+            if (!currentUser) return;
+            if (currentUser.role === '일반회원' && (tab === 'workflow' || tab === 'adminroles')) {
+                tab = 'directory';
+            }
+
+            ['directory', 'myprofile', 'workflow', 'adminroles'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`nav-tab-${t}`);
+                btn.classList.remove('border-khnp-navy', 'text-khnp-navy');
+                btn.classList.add('border-transparent', 'text-slate-500');
+            });
+
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-tab-${tab}`);
+            activeBtn.classList.remove('border-transparent', 'text-slate-500');
+            activeBtn.classList.add('border-khnp-navy', 'text-khnp-navy');
+
+            if (tab === 'directory') {
+                renderScopeAndChosungFilters();
+                renderMemberTable();
+            } else if (tab === 'myprofile') {
+                loadMyProfileForm();
+            } else if (tab === 'workflow') {
+                renderWorkflowTab();
+            } else if (tab === 'adminroles') {
+                renderAdminRolesTab();
+            }
+        }
+
+        // ==========================================
+        // 7. 회원 명부 조회 · 초성 필터 · 테이블 렌더링 · 엑셀 출력
+        // ==========================================
+        function renderScopeAndChosungFilters() {
+            if (!currentUser) return;
+            const scopeContainer = document.getElementById('scope-filter-buttons');
+            let availableScopes = ['전체', '고이모', '한동회회원', '전우회회원', '본회단독(지회미가입)', '경주지회', '광주지회', '울진지회'];
+
+            if (currentUser.role === '일반회원') {
+                const myScopes = [];
+                if (currentUser.branch) myScopes.push(currentUser.branch);
+                if (currentUser.handong === '한동회회원') myScopes.push('한동회회원');
+                if (currentUser.jeonwoo === '전우회회원') myScopes.push('전우회회원');
+                if (myScopes.length === 0) myScopes.push('한동회회원');
+                availableScopes = myScopes;
+                if (!availableScopes.includes(selectedScopeFilter)) {
+                    selectedScopeFilter = availableScopes[0];
+                }
+            }
+
+            scopeContainer.innerHTML = availableScopes.map(sc => {
+                const active = selectedScopeFilter === sc;
+                return `
+                    <button onclick="setScopeFilter('${sc}')"
+                        class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+                            active ? 'bg-khnp-navy text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }">
+                        ${sc}
+                    </button>
+                `;
+            }).join('');
+
+            const chosungOptions = ['전체', 'ㄱ', 'ㄴ~ㅅ', 'ㅇ', 'ㅈ~ㅎ'];
+            document.getElementById('chosung-filter-buttons').innerHTML = chosungOptions.map(ch => {
+                const active = selectedChosungFilter === ch;
+                return `
+                    <button onclick="setChosungFilter('${ch}')"
+                        class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+                            active ? 'bg-khnp-blue text-white shadow-sm' : 'bg-sky-50 text-khnp-navy border border-sky-200 hover:bg-sky-100'
+                        }">
+                        ${ch === '전체' ? '전체' : `'${ch}'`}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function setScopeFilter(sc) {
+            selectedScopeFilter = sc;
+            currentPage = 1;
+            renderScopeAndChosungFilters();
+            renderMemberTable();
+        }
+
+        function setChosungFilter(ch) {
+            selectedChosungFilter = ch;
+            currentPage = 1;
+            renderScopeAndChosungFilters();
+            renderMemberTable();
+        }
+
+        function resetPageAndRender() {
+            currentPage = 1;
+            renderMemberTable();
+        }
+
+        function getFilteredMembers() {
+            const kw = document.getElementById('search-keyword').value.trim().toLowerCase();
+
+            return membersDB.filter(m => {
+                if (currentUser.role === '일반회원') {
+                    if (selectedScopeFilter === '전우회회원' && currentUser.jeonwoo === '전우회회원') {
+                        if (m.jeonwoo !== '전우회회원') return false;
+                    } else if (selectedScopeFilter === '한동회회원' && currentUser.handong === '한동회회원') {
+                        if (m.handong !== '한동회회원') return false;
+                    } else if (currentUser.branch) {
+                        if (m.branch !== currentUser.branch) return false;
+                    } else {
+                        if (m.handong !== '한동회회원') return false;
+                    }
+                } else {
+                    if (selectedScopeFilter === '전우회회원') {
+                        if (m.jeonwoo !== '전우회회원') return false;
+                    } else if (selectedScopeFilter === '한동회회원') {
+                        if (m.handong !== '한동회회원') return false;
+                    } else if (selectedScopeFilter === '본회단독(지회미가입)') {
+                        if (m.branch !== '' || m.handong !== '한동회회원') return false;
+                    } else if (selectedScopeFilter !== '전체') {
+                        if (m.branch !== selectedScopeFilter) return false;
+                    }
+                }
+
+                if (!checkChosungOption(m.name, selectedChosungFilter)) return false;
+
+                if (kw) {
+                    const hay = `${m.name} ${m.phone} ${m.address} ${m.email} ${m.zip}`.toLowerCase();
+                    if (!hay.includes(kw)) return false;
+                }
+
+                return true;
+            });
+        }
+
+        function canEditMemberRecord(target) {
+            if (!currentUser) return false;
+            if (currentUser.role === '전체관리자') return true;
+            if (currentUser.role === '한동회관리자') return target.handong === '한동회회원';
+            if (currentUser.role === '고이모관리자') return target.branch === '고이모';
+            if (currentUser.role === '경주지회관리자') return target.branch === '경주지회';
+            if (currentUser.role === '광주지회관리자') return target.branch === '광주지회';
+            if (currentUser.role === '울진지회관리자') return target.branch === '울진지회';
+            return target.id === currentUser.id;
+        }
+
+        function renderMemberTable() {
+            if (!currentUser) return;
+            const filtered = getFilteredMembers();
+            const total = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            document.getElementById('table-title-text').textContent = `[${selectedScopeFilter}] 회원 명부`;
+            document.getElementById('table-chosung-badge').textContent = `초성: ${selectedChosungFilter}`;
+            document.getElementById('filtered-total-count').textContent = total;
+            document.getElementById('btn-export-label').textContent = `엑셀 출력 (${selectedScopeFilter} · ${selectedChosungFilter} · ${total}명)`;
+
+            const startIdx = (currentPage - 1) * PAGE_SIZE;
+            const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+            const tbody = document.getElementById('member-table-tbody');
+            if (pageItems.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="12" class="py-10 text-center text-slate-500 font-bold">조건에 해당하는 회원 데이터가 없습니다.</td></tr>`;
+            } else {
+                tbody.innerHTML = pageItems.map((m, i) => {
+                    const rowNo = startIdx + i + 1;
+                    const editable = canEditMemberRecord(m);
+                    const isMe = m.id === currentUser.id;
+                    return `
+                        <tr class="hover:bg-sky-50/70 transition ${isMe ? 'bg-sky-50/60' : (m.status === '신입2단계대기' ? 'bg-amber-50/50' : '')}">
+                            <td class="py-2.5 px-2.5 text-center text-slate-500 font-medium">${rowNo}</td>
+                            <td class="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">
+                                ${m.name}
+                                ${isMe ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-khnp-navy text-white text-[10px] font-bold">본인</span>` : ''}
+                                ${m.status === '신입2단계대기' ? `<span class="block text-[10px] text-amber-700 font-bold">2단계입력대기</span>` : ''}
+                            </td>
+                            <td class="py-2.5 px-2.5 text-center">
+                                <div class="w-10 h-12 mx-auto rounded-lg overflow-hidden bg-slate-100 border border-slate-300 flex items-center justify-center">
+                                    ${m.photo
+                                        ? `<img src="${m.photo}" alt="${m.name}" class="w-full h-full object-cover">`
+                                        : `<span class="text-xs font-bold text-slate-400">${m.name.slice(0, 1)}</span>`
+                                    }
+                                </div>
+                            </td>
+                            <td class="py-2.5 px-3 font-bold text-khnp-blue whitespace-nowrap">
+                                <a href="tel:${m.phone}" class="hover:underline">${m.phone}</a>
+                            </td>
+                            <td class="py-2.5 px-2.5 text-center whitespace-nowrap">
+                                ${m.branch
+                                    ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200">${m.branch}</span>`
+                                    : `<span class="text-xs text-slate-400">미가입</span>`
+                                }
+                            </td>
+                            <td class="py-2.5 px-2.5 text-center whitespace-nowrap">
+                                ${m.handong === '한동회회원'
+                                    ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">한동회회원</span>`
+                                    : `<span class="text-xs text-slate-400">미가입</span>`
+                                }
+                            </td>
+                            <td class="py-2.5 px-2.5 text-center whitespace-nowrap">
+                                ${m.jeonwoo === '전우회회원'
+                                    ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300">전우회회원</span>`
+                                    : `<span class="text-xs text-slate-400">미가입</span>`
+                                }
+                            </td>
+                            <td class="py-2.5 px-2.5 text-center whitespace-nowrap">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold ${
+                                    m.role === '전체관리자' ? 'bg-indigo-600 text-white' :
+                                    m.role !== '일반회원' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'
+                                }">${m.role}</span>
+                            </td>
+                            <td class="py-2.5 px-2.5 text-center text-slate-600">${m.zip || '-'}</td>
+                            <td class="py-2.5 px-3 text-slate-700">${m.address || '-'}</td>
+                            <td class="py-2.5 px-3 text-slate-700">${m.email || '-'}</td>
+                            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                                ${editable
+                                    ? (currentUser.role === '일반회원'
+                                        ? `<button onclick="switchMainTab('myprofile')" class="px-2.5 py-1.5 bg-khnp-blue text-white hover:bg-khnp-navy rounded-lg text-xs font-bold">내정보수정</button>`
+                                        : `<button onclick="openMemberModal('${m.id}')" class="px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-xs font-bold text-slate-800">수정</button>`)
+                                    : `<span class="text-xs text-slate-400">열람전용</span>`
+                                }
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // 페이지네이션 바 렌더링
+            const pagBar = document.getElementById('pagination-bar');
+            if (pagBar) {
+                pagBar.innerHTML = `
+                    <div class="text-slate-600 font-medium">
+                        총 <strong>${total}</strong>명 중 <strong>${total === 0 ? 0 : startIdx + 1}</strong> ~ <strong>${Math.min(startIdx + PAGE_SIZE, total)}</strong>번째 표시 (페이지 ${currentPage} / ${totalPages})
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="changePage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''}
+                            class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-bold text-xs">
+                            이전
+                        </button>
+                        <button type="button" onclick="changePage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''}
+                            class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-bold text-xs">
+                            다음
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        function changePage(page) {
+            currentPage = Math.max(1, page);
+            renderMemberTable();
+        }
+
+        function enforceJeonwooRule(prefix) {
+            const branchMap = { my: 'my-8-branch', modal: 'm-8-branch', step1: 'step1-branch' };
+            const handongMap = { my: 'my-9-handong', modal: 'm-9-handong', step1: 'step1-handong' };
+            const jeonwooMap = { my: 'my-jeonwoo', modal: 'm-jeonwoo', step1: 'step1-jeonwoo' };
+
+            const branchEl = document.getElementById(branchMap[prefix]);
+            const handongEl = document.getElementById(handongMap[prefix]);
+            const jeonwooEl = document.getElementById(jeonwooMap[prefix]);
+            if (!branchEl || !handongEl || !jeonwooEl) return;
+
+            const hasAffiliation = Boolean(branchEl.value) || handongEl.value === '한동회회원';
+            if (!hasAffiliation) {
+                jeonwooEl.value = '미가입';
+                jeonwooEl.disabled = true;
+            } else {
+                jeonwooEl.disabled = false;
+            }
+        }
+
+        function loadMyProfileForm() {
+            if (!currentUser) return;
+            document.getElementById('my-1-name').value = currentUser.name || '';
+            tempMyPhoto = currentUser.photo || '';
+            updatePhotoBox('my', tempMyPhoto);
+            document.getElementById('my-3-birth').value = currentUser.birth || '';
+            document.getElementById('my-4-zip').value = currentUser.zip || '';
+            document.getElementById('my-5-address').value = currentUser.address || '';
+            document.getElementById('my-6-phone').value = currentUser.phone || '';
+            document.getElementById('my-7-email').value = currentUser.email || '';
+            document.getElementById('my-8-branch').value = currentUser.branch || '';
+            document.getElementById('my-9-handong').value = currentUser.handong || '미가입';
+            document.getElementById('my-jeonwoo').value = currentUser.jeonwoo || '미가입';
+            enforceJeonwooRule('my');
+            document.getElementById('my-10-role').value = currentUser.role || '일반회원';
+
+            const statusChip = document.getElementById('my-status-chip');
+            const newbieGuide = document.getElementById('newbie-guide-box');
+            if (currentUser.status === '신입2단계대기') {
+                statusChip.textContent = '2단계 상세입력 대기';
+                statusChip.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900';
+                newbieGuide.classList.remove('hidden');
+            } else {
+                statusChip.textContent = '정상 이용 중';
+                statusChip.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+                newbieGuide.classList.add('hidden');
+            }
+        }
+
+        function exportFilteredExcel() {
+            if (!currentUser || currentUser.role === '일반회원') {
+                showAlert('권한 제한', '일반회원은 엑셀 출력을 이용할 수 없습니다.', true);
+                return;
+            }
+            const list = getFilteredMembers();
+            if (list.length === 0) {
+                showAlert('출력 대상 없음', '선택한 필터 조건에 해당하는 회원이 없습니다.', true);
+                return;
+            }
+
+            // 카카오톡 인앱 브라우저 감지 안내 (삼성 인터넷/Chrome 외부 전환 안내)
+            const ua = navigator.userAgent || '';
+            if (/KAKAOTALK/i.test(ua)) {
+                const currentUrl = window.location.href;
+                if (/Android/i.test(ua)) {
+                    const cleanHostAndPath = currentUrl.replace(/^https?:\/\//i, '');
+                    window.location.href = `intent://${cleanHostAndPath}#Intent;scheme=https;package=com.sec.android.app.sbrowser;end`;
+                }
+                showAlert(
+                    '카카오톡 화면 안내 (삼성 인터넷으로 열기)',
+                    '카카오톡 내부 화면에서는 파일 저장이 차단됩니다.\n자동으로 삼성 인터넷 전환을 시도했습니다.\n\n전환되지 않으면 화면 오른쪽 아래(또는 위) 점 3개(⋮) → [다른 브라우저로 열기]를 누르신 뒤 엑셀 출력을 눌러주세요!',
+                    true
+                );
+                return;
+            }
+
+            try {
+                const rows = list.map((m, idx) => ({
+                    'No': idx + 1,
+                    '성명': m.name,
+                    '사진': m.photo ? '등록완료' : '미등록',
+                    '휴대폰 번호': m.phone,
+                    '지회구분': m.branch || '',
+                    '한동회 회원': m.handong === '한동회회원' ? '한동회회원' : '',
+                    '전우회 회원': m.jeonwoo === '전우회회원' ? '전우회회원' : '',
+                    '생년월일': m.birth || '',
+                    '관리자 구분': m.role,
+                    '우편번호': m.zip || '',
+                    '주소': m.address || '',
+                    'E-mail': m.email || '',
+                    '관리': '정상'
+                }));
+
+                const ws = XLSX.utils.json_to_sheet(rows);
+                ws['!cols'] = [
+                    { wch: 6 }, { wch: 12 }, { wch: 10 }, { wch: 16 }, { wch: 12 },
+                    { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 10 },
+                    { wch: 42 }, { wch: 26 }, { wch: 10 }
+                ];
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, '회원명부');
+                const today = new Date().toISOString().slice(0, 10);
+                const safeScope = String(selectedScopeFilter || '전체').replace(/[()]/g, '');
+                const safeChosung = String(selectedChosungFilter || '전체').replace(/[~]/g, '-');
+                const fileName = `한수원동우회_${safeScope}_${safeChosung}_${today}.xlsx`;
+
+                // 삼성 갤럭시 및 PC 모두 지원하는 표준 XLSX.writeFile 우선 실행 + Base64 보조 fallback
+                try {
+                    XLSX.writeFile(wb, fileName);
+                } catch (writeErr) {
+                    const wbBase64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+                    const a = document.createElement('a');
+                    a.href = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbBase64;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }
+
+                showAlert(
+                    '엑셀 파일 저장 완료',
+                    `파일명: ${fileName}\n(${list.length}명 명부)\n\n📂 삼성 갤럭시 저장 위치:\n바탕화면의 [내 파일] 앱 → [다운로드] 폴더에서 확인하실 수 있습니다.`
+                );
+            } catch (err) {
+                console.error('엑셀 출력 오류:', err);
+                showAlert('엑셀 출력 오류', '파일 생성 중 오류가 발생했습니다: ' + (err.message || err), true);
+            }
+        }
+
+        async function saveMyProfile(e) {
+            e.preventDefault();
+            const clean = sanitizeAndMapRecord({
+                name: document.getElementById('my-1-name').value,
+                photo: tempMyPhoto,
+                birth: document.getElementById('my-3-birth').value,
+                zip: document.getElementById('my-4-zip').value,
+                address: document.getElementById('my-5-address').value,
+                phone: document.getElementById('my-6-phone').value,
+                email: document.getElementById('my-7-email').value,
+                branch: document.getElementById('my-8-branch').value,
+                handong: document.getElementById('my-9-handong').value,
+                jeonwoo: document.getElementById('my-jeonwoo').value,
+                role: currentUser.role
+            });
+
+            if (membersDB.some(m => m.id !== currentUser.id && m.phone === clean.phone)) {
+                showAlert('중복 방지 오류', '이미 등록된 다른 회원의 휴대폰 번호입니다.', true);
+                return;
+            }
+
+            const prevHandong = currentUser.handong;
+            Object.assign(currentUser, clean, { status: '정상' });
+
+            localStorage.setItem(SESSION_KEY, JSON.stringify({
+                name: currentUser.name,
+                phoneDigits: normalizeDigits(currentUser.phone),
+                birthDigits: normalizeDigits(currentUser.birth)
+            }));
+
+            let handoffMsg = '';
+            if (clean.branch && clean.handong === '한동회회원' && prevHandong !== '한동회회원') {
+                currentUser.handongPendingReview = true;
+                handoffMsg = '\n또한 한수원동우회 가입 대상자로 지정되어 [한동회관리자] 후속처리 대기열에 전달되었습니다.';
+            }
+
+            updateUIByRole();
+            loadMyProfileForm();
+            await persistMembersDB();
+            showAlert('내 정보 저장 완료', `본인 회원 정보가 저장되어 모든 기기에 실시간 반영되었습니다.${handoffMsg}`);
+        }
+
+        // ==========================================
+        // 9. 신입회원 가입 워크플로우
+        // ==========================================
+        function syncStep1FormControls() {
+            const type = document.getElementById('step1-type').value;
+            const branchSel = document.getElementById('step1-branch');
+            const handongSel = document.getElementById('step1-handong');
+
+            if (type === 'handong') {
+                branchSel.value = '';
+                branchSel.disabled = true;
+                handongSel.value = '한동회회원';
+                handongSel.disabled = true;
+            } else {
+                branchSel.disabled = false;
+                if (currentUser && currentUser.branch) {
+                    branchSel.value = currentUser.branch;
+                    branchSel.disabled = (currentUser.role !== '전체관리자');
+                } else {
+                    branchSel.value = '고이모';
+                }
+                handongSel.disabled = false;
+                handongSel.value = '미가입';
+            }
+            enforceJeonwooRule('step1');
+        }
+
+        async function registerNewbieStep1(e) {
+            e.preventDefault();
+            const type = document.getElementById('step1-type').value;
+            const name = document.getElementById('step1-name').value.trim();
+            const phone = document.getElementById('step1-phone').value.trim();
+            const branch = type === 'handong' ? '' : document.getElementById('step1-branch').value;
+            const handong = type === 'handong' ? '한동회회원' : document.getElementById('step1-handong').value;
+            const hasBaseAffiliation = Boolean(branch) || handong === '한동회회원';
+            const jeonwoo = hasBaseAffiliation ? document.getElementById('step1-jeonwoo').value : '미가입';
+
+            if (membersDB.some(m => m.phone === phone)) {
+                showAlert('중복 등록 차단', '동일한 휴대폰 번호의 회원이 이미 시스템에 존재합니다.\n기존 레코드를 수정해 주세요.', true);
+                return;
+            }
+
+            const needsHandongFollowup = (type === 'branch' && handong === '한동회회원');
+
+            membersDB.push({
+                id: 'NEW_' + Date.now(),
+                name,
+                photo: '',
+                birth: '',
+                zip: '',
+                address: '',
+                phone,
+                email: '',
+                branch,
+                handong,
+                jeonwoo,
+                role: '일반회원',
+                status: '신입2단계대기',
+                handongPendingReview: needsHandongFollowup
+            });
+
+            e.target.reset();
+            syncStep1FormControls();
+            updateHeaderStats();
+            updateHandoffBadge();
+            renderWorkflowTab();
+            await persistMembersDB();
+
+            let msg = `[${name}] 신입회원의 1단계 등록이 완료되었습니다.\n신입회원이 본인 휴대폰으로 로그인(성명 + 휴대폰 번호 입력)하면 나머지 항목을 직접 입력해 완료할 수 있습니다.`;
+            if (needsHandongFollowup) {
+                msg += `\n\n※ 한수원동우회 가입 대상이므로 [한동회관리자 후속처리 대기열]에도 자동 전달되었습니다.`;
+            }
+            showAlert('1단계 선등록 완료', msg);
+        }
+
+        function renderWorkflowTab() {
+            syncStep1FormControls();
+
+            const handoffList = membersDB.filter(m => m.handongPendingReview);
+            document.getElementById('handong-queue-count').textContent = `${handoffList.length}건`;
+            const handoffEl = document.getElementById('handong-handoff-list');
+
+            if (handoffList.length === 0) {
+                handoffEl.innerHTML = `<div class="text-xs text-slate-500 py-3">현재 한동회관리자 후속처리가 필요한 건이 없습니다.</div>`;
+            } else {
+                const canProcessHandong = (currentUser.role === '한동회관리자' || currentUser.role === '전체관리자');
+                handoffEl.innerHTML = handoffList.map(m => `
+                    <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 flex items-center justify-between gap-2">
+                        <div class="text-xs">
+                            <span class="px-2 py-0.5 rounded bg-teal-600 text-white font-bold mr-1">${m.branch || '지회'}</span>
+                            <strong class="text-sm text-slate-900">${m.name}</strong> (${m.phone})
+                            <div class="text-slate-600 mt-0.5">상태: ${m.status} · 한수원동우회 가입 후속 확인 필요</div>
+                        </div>
+                        ${canProcessHandong
+                            ? `<button onclick="completeHandongFollowup('${m.id}')" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs shrink-0">
+                                한동회 후속처리 완료
+                               </button>`
+                            : `<span class="text-[11px] font-bold text-indigo-700 bg-white px-2.5 py-1 rounded border border-indigo-200 shrink-0">한동회관리자 대기</span>`
+                        }
+                    </div>
+                `).join('');
+            }
+
+            const step2List = membersDB.filter(m => m.status === '신입2단계대기');
+            document.getElementById('step2-pending-count').textContent = `${step2List.length}명`;
+            const step2El = document.getElementById('step2-pending-list');
+
+            if (step2List.length === 0) {
+                step2El.innerHTML = `<div class="text-xs text-slate-500 py-3">2단계 상세정보 입력 대기 중인 회원이 없습니다.</div>`;
+            } else {
+                step2El.innerHTML = step2List.map(m => `
+                    <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-2 text-xs">
+                        <div>
+                            <strong class="text-sm text-slate-900">${m.name}</strong> (${m.phone})
+                            <span class="ml-1.5 text-slate-600">[${m.branch || '본회단독'} / ${m.handong}]</span>
+                        </div>
+                        <button onclick="openMemberModal('${m.id}')" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg">
+                            관리자 대신 입력
+                        </button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        async function completeHandongFollowup(id) {
+            const target = membersDB.find(m => m.id === id);
+            if (!target) return;
+            target.handong = '한동회회원';
+            target.handongPendingReview = false;
+            await persistMembersDB();
+            updateHandoffBadge();
+            renderWorkflowTab();
+            showAlert('후속 처리 완료', `${target.name} 회원의 한수원동우회 가입 후속 처리가 완료되었습니다.`);
+        }
+
+        // ==========================================
+        // 10. 한동회회원 추가 입력 및 관리자 지정 관리
+        // ==========================================
+        function downloadHandongTemplateExcel() {
+            const sampleRows = [
+                {
+                    '성명': '홍길동',
+                    '생년월일': '1957.03.15',
+                    '우편번호': '05510',
+                    '주소': '서울시 송파구 올림픽로 300 101동 1001호',
+                    '휴대폰 번호': '010-1234-5678',
+                    'E-mail': 'gdhong@naver.com',
+                    '지회구분': '',
+                    '한동회 회원': '한동회회원',
+                    '전우회 회원': '미가입'
+                }
+            ];
+            const ws = XLSX.utils.json_to_sheet(sampleRows);
+            ws['!cols'] = [{ wch: 12 }, { wch: 14 }, { wch: 10 }, { wch: 40 }, { wch: 16 }, { wch: 24 }, { wch: 12 }, { wch: 14 }, { wch: 14 }];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '한동회회원_추가양식');
+            XLSX.writeFile(wb, '한수원동우회_한동회회원_추가등록양식.xlsx');
+        }
+
+        function importHandongMembersExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const sheet = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheet);
+
+                    let mergedCount = 0;
+                    let addedCount = 0;
+                    let fixedFieldCount = 0;
+
+                    rows.forEach((r, idx) => {
+                        const rawBirth = String(r['생년월일'] || '').trim();
+                        const rawAddr = String(r['주소'] || '').trim();
+                        const rawPhone = String(r['휴대폰 번호'] || r['휴대폰번호'] || r['휴대폰'] || '').trim();
+
+                        const clean = sanitizeAndMapRecord({
+                            ...r,
+                            handong: '한동회회원'
+                        });
+
+                        if (!clean.name || !clean.phone) return;
+                        if (clean.birth !== rawBirth || clean.address !== rawAddr || clean.phone !== rawPhone) {
+                            fixedFieldCount++;
+                        }
+
+                        const existing = membersDB.find(m =>
+                            m.phone === clean.phone ||
+                            (m.name === clean.name && clean.birth && m.birth === clean.birth)
+                        );
+
+                        if (existing) {
+                            existing.handong = '한동회회원';
+                            if (clean.jeonwoo === '전우회회원') existing.jeonwoo = '전우회회원';
+                            if (!existing.birth && clean.birth) existing.birth = clean.birth;
+                            if (!existing.zip && clean.zip) existing.zip = clean.zip;
+                            if (!existing.address && clean.address) existing.address = clean.address;
+                            if (!existing.email && clean.email) existing.email = clean.email;
+                            mergedCount++;
+                        } else {
+                            membersDB.push({
+                                id: 'HD_' + Date.now() + '_' + idx,
+                                ...clean,
+                                handong: '한동회회원',
+                                role: '일반회원',
+                                status: '정상',
+                                handongPendingReview: false
+                            });
+                            addedCount++;
+                        }
+                    });
+
+                    updateHeaderStats();
+                    await persistMembersDB();
+                    showAlert(
+                        '한동회회원 일괄 추가 완료',
+                        `• 신규 한동회회원 추가: ${addedCount}명\n• 기존 회원(고이모 등) 중복 통합: ${mergedCount}명\n• 필드 매핑 오류 자동 정제: ${fixedFieldCount}건\n\n[회원 명부 조회] 탭에서 '한동회회원' 필터로 바로 확인하실 수 있습니다.`
+                    );
+                } catch (err) {
+                    showAlert('파일 처리 오류', '엑셀 파일을 읽는 중 오류가 발생했습니다. 양식을 확인해 주세요.', true);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        function openHandongDirectAddModal() {
+            openMemberModal(null);
+            document.getElementById('modal-header-title').textContent = '신규 ‘한동회회원’ 개별 추가 등록';
+            document.getElementById('m-8-branch').value = '';
+            document.getElementById('m-9-handong').value = '한동회회원';
+        }
+
+        function renderAdminRolesTab() {
+            const admins = membersDB.filter(m => m.role !== '일반회원');
+            document.getElementById('active-admins-summary').innerHTML = admins.map(a => `
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between">
+                    <div>
+                        <span class="px-2 py-0.5 rounded text-xs font-bold ${a.role === '전체관리자' ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-white'}">${a.role}</span>
+                        <div class="font-bold text-slate-900 mt-1">${a.name} <span class="text-xs font-normal text-slate-500">(${a.branch || '본회'})</span></div>
+                        <div class="text-xs text-slate-600">${a.phone}</div>
+                    </div>
+                    ${(a.name !== '백훈기' && currentUser.role === '전체관리자')
+                        ? `<button onclick="changeMemberRole('${a.id}', '일반회원')" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-bold">해지</button>`
+                        : `<span class="text-xs font-bold text-indigo-700">${a.name === '백훈기' ? '초기 전체관리자' : '지정됨'}</span>`
+                    }
+                </div>
+            `).join('');
+
+            renderRoleManagerList();
+        }
+
+        function renderRoleManagerList() {
+            const kw = document.getElementById('role-search-input').value.trim().toLowerCase();
+            const targets = membersDB.filter(m => !kw || m.name.toLowerCase().includes(kw) || m.phone.includes(kw)).slice(0, 30);
+            const roleOptions = ['일반회원', '고이모관리자', '경주지회관리자', '광주지회관리자', '울진지회관리자', '한동회관리자', '전체관리자'];
+            const canAssign = currentUser.role === '전체관리자';
+
+            document.getElementById('role-manager-tbody').innerHTML = targets.map(m => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 px-3 font-bold">${m.name}</td>
+                    <td class="py-2.5 px-3 text-slate-600">${m.phone}</td>
+                    <td class="py-2.5 px-3">${m.branch || '미가입'}</td>
+                    <td class="py-2.5 px-3">${m.handong}</td>
+                    <td class="py-2.5 px-3">${m.jeonwoo || '미가입'}</td>
+                    <td class="py-2.5 px-3">
+                        <select ${canAssign ? '' : 'disabled'} onchange="changeMemberRole('${m.id}', this.value)"
+                            class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-xs font-bold disabled:bg-slate-100">
+                            ${roleOptions.map(opt => `<option value="${opt}" ${m.role === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                        </select>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function changeMemberRole(id, newRole) {
+            if (currentUser.role !== '전체관리자') {
+                showAlert('권한 제한', '관리자 지정 및 해지는 전체관리자만 수행할 수 있습니다.', true);
+                return;
+            }
+            const target = membersDB.find(m => m.id === id);
+            if (!target) return;
+            target.role = newRole;
+            await persistMembersDB();
+            renderAdminRolesTab();
+            showAlert('관리자 구분 변경', `${target.name} 님의 관리자 구분이 [${newRole}](으)로 변경되었습니다.`);
+        }
+
+        // ==========================================
+        // 11. 개별 회원 모달 (등록 / 수정 + 권한 이중 잠금)
+        // ==========================================
+        function openMemberModal(id = null) {
+            if (currentUser.role === '일반회원') {
+                switchMainTab('myprofile');
+                return;
+            }
+            const modal = document.getElementById('member-edit-modal');
+            const branchSel = document.getElementById('m-8-branch');
+            const handongSel = document.getElementById('m-9-handong');
+            const jeonwooSel = document.getElementById('m-jeonwoo');
+            const roleSel = document.getElementById('m-10-role');
+            const deleteBtn = document.getElementById('btn-delete-member');
+
+            if (id) {
+                const m = membersDB.find(item => item.id === id);
+                if (!canEditMemberRecord(m)) {
+                    showAlert('권한 제한', '소속 범위 외의 회원 정보는 수정할 수 없습니다.', true);
+                    return;
+                }
+                document.getElementById('modal-header-title').textContent = `회원 레코드 수정 - ${m.name}`;
+                document.getElementById('modal-rec-id').value = m.id;
+                document.getElementById('m-1-name').value = m.name;
+                tempModalPhoto = m.photo || '';
+                document.getElementById('m-3-birth').value = m.birth || '';
+                document.getElementById('m-4-zip').value = m.zip || '';
+                document.getElementById('m-5-address').value = m.address || '';
+                document.getElementById('m-6-phone').value = m.phone || '';
+                document.getElementById('m-7-email').value = m.email || '';
+                branchSel.value = m.branch || '';
+                handongSel.value = m.handong || '미가입';
+                jeonwooSel.value = m.jeonwoo || '미가입';
+                roleSel.value = m.role || '일반회원';
+
+                const isAdmin = currentUser && currentUser.role !== '일반회원';
+                const isProtectedRoot = m.name === '백훈기';
+                deleteBtn.classList.toggle('hidden', !(isAdmin && !isProtectedRoot));
+            } else {
+                document.getElementById('modal-header-title').textContent = '신규 회원 레코드 등록 (표준 순서)';
+                document.getElementById('modal-rec-id').value = '';
+                document.getElementById('modal-record-form').reset();
+                tempModalPhoto = '';
+                if (currentUser.branch) branchSel.value = currentUser.branch;
+                if (currentUser.role === '한동회관리자') handongSel.value = '한동회회원';
+                jeonwooSel.value = '미가입';
+                deleteBtn.classList.add('hidden');
+            }
+
+            roleSel.disabled = (currentUser.role !== '전체관리자');
+            if (currentUser.role.endsWith('지회관리자') || currentUser.role === '고이모관리자') {
+                branchSel.value = currentUser.branch;
+                branchSel.disabled = true;
+            } else {
+                branchSel.disabled = false;
+            }
+            enforceJeonwooRule('modal');
+            updatePhotoBox('modal', tempModalPhoto);
+            modal.classList.remove('hidden');
+        }
+
+        function closeMemberModal() {
+            document.getElementById('member-edit-modal').classList.add('hidden');
+        }
+
+        function uploadSinglePhoto(event, targetType) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const compressedUrl = await compressPhotoDataUrl(e.target.result, 180, 220, 0.72);
+                if (targetType === 'my') {
+                    tempMyPhoto = compressedUrl;
+                    updatePhotoBox('my', compressedUrl);
+                } else {
+                    tempModalPhoto = compressedUrl;
+                    updatePhotoBox('modal', compressedUrl);
+                }
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function clearModalPhoto() {
+            tempModalPhoto = '';
+            updatePhotoBox('modal', '');
+        }
+
+        function updatePhotoBox(targetType, photoUrl) {
+            const prefix = targetType === 'modal' ? 'm' : 'my';
+            const imgEl = document.getElementById(`${prefix}-photo-img`);
+            const iconEl = document.getElementById(`${prefix}-photo-icon`);
+            if (!imgEl || !iconEl) return;
+            if (photoUrl) {
+                imgEl.src = photoUrl;
+                imgEl.classList.remove('hidden');
+                iconEl.classList.add('hidden');
+            } else {
+                imgEl.src = '';
+                imgEl.classList.add('hidden');
+                iconEl.classList.remove('hidden');
+            }
+        }
+
+        async function saveModalRecord(e) {
+            if (e) e.preventDefault();
+            if (currentUser.role === '일반회원') {
+                showAlert('권한 제한', '일반회원은 본인 정보만 수정할 수 있습니다.', true);
+                return;
+            }
+            const rawName = document.getElementById('m-1-name').value.trim();
+            const rawPhone = document.getElementById('m-6-phone').value.trim();
+            if (!rawName) {
+                showAlert('입력 확인', '1. 성명을 입력해 주세요.', true);
+                return;
+            }
+            if (!rawPhone) {
+                showAlert('입력 확인', '6. 휴대폰 번호를 입력해 주세요.', true);
+                return;
+            }
+
+            const saveBtn = document.getElementById('btn-save-modal-submit');
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.textContent = '저장 중...';
+            }
+
+            try {
+                const editId = document.getElementById('modal-rec-id').value;
+                const clean = sanitizeAndMapRecord({
+                    name: rawName,
+                    photo: tempModalPhoto,
+                    birth: document.getElementById('m-3-birth').value,
+                    zip: document.getElementById('m-4-zip').value,
+                    address: document.getElementById('m-5-address').value,
+                    phone: rawPhone,
+                    email: document.getElementById('m-7-email').value,
+                    branch: document.getElementById('m-8-branch').value,
+                    handong: document.getElementById('m-9-handong').value,
+                    jeonwoo: document.getElementById('m-jeonwoo').value,
+                    role: document.getElementById('m-10-role').value
+                });
+
+                if (membersDB.some(m => m.id !== editId && m.phone === clean.phone)) {
+                    showAlert('중복 등록 방지', '동일한 휴대폰 번호를 가진 회원이 이미 등록되어 있습니다.', true);
+                    return;
+                }
+
+                if (editId) {
+                    const target = membersDB.find(m => m.id === editId);
+                    if (target) {
+                        Object.assign(target, clean, { status: '정상' });
+                        if (currentUser && currentUser.id === target.id) {
+                            currentUser = target;
+                        }
+                    }
+                } else {
+                    membersDB.push({
+                        id: 'MEM_' + Date.now(),
+                        ...clean,
+                        status: '정상',
+                        handongPendingReview: false
+                    });
+                }
+
+                sortMembersByNameAsc();
+                closeMemberModal();
+                updateUIByRole();
+                renderMemberTable();
+                await persistMembersDB();
+                showAlert('저장 완료', `[${clean.name}] 회원의 정보가 가나다순으로 정렬되어 저장되었습니다.`);
+            } finally {
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = '저장하기';
+                }
+            }
+        }
+
+        function formatPhoneInput(el) {
+            let v = el.value.replace(/[^0-9]/g, '');
+            if (v.length > 3 && v.length <= 7) v = v.slice(0, 3) + '-' + v.slice(3);
+            else if (v.length > 7) v = v.slice(0, 3) + '-' + v.slice(3, 7) + '-' + v.slice(7, 11);
+            el.value = v;
+        }
+
+        function formatBirthInput(el) {
+            let v = el.value.replace(/[^0-9]/g, '');
+            if (v.length > 4 && v.length <= 6) v = v.slice(0, 4) + '.' + v.slice(4);
+            else if (v.length > 6) v = v.slice(0, 4) + '.' + v.slice(4, 6) + '.' + v.slice(6, 8);
+            el.value = v;
+        }
+
+        function showAlert(title, message, isError = false) {
+            const modal = document.getElementById('alert-modal');
+            const iconBox = document.getElementById('alert-icon-box');
+            document.getElementById('alert-title').textContent = title;
+            document.getElementById('alert-body').textContent = message;
+            if (isError) {
+                iconBox.className = 'w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-xl';
+                iconBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+            } else {
+                iconBox.className = 'w-12 h-12 rounded-full bg-sky-100 text-khnp-blue flex items-center justify-center mx-auto text-xl';
+                iconBox.innerHTML = '<i class="fa-solid fa-circle-info"></i>';
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function requestDeleteModalRecord() {
+            const editId = document.getElementById('modal-rec-id').value;
+            const target = membersDB.find(m => m.id === editId);
+            if (!target) return;
+            document.getElementById('confirm-delete-body').textContent = `[${target.name}] 회원의 정보를 정말 삭제하시겠습니까?`;
+            document.getElementById('confirm-delete-modal').classList.remove('hidden');
+        }
+
+        function closeDeleteConfirmModal() {
+            document.getElementById('confirm-delete-modal').classList.add('hidden');
+        }
+
+        async function executeDeleteModalRecord() {
+            const editId = document.getElementById('modal-rec-id').value;
+            const idx = membersDB.findIndex(m => m.id === editId);
+            if (idx === -1) {
+                closeDeleteConfirmModal();
+                return;
+            }
+            const removed = membersDB[idx];
+            membersDB.splice(idx, 1);
+            closeDeleteConfirmModal();
+            closeMemberModal();
+            updateUIByRole();
+            renderMemberTable();
+            await persistMembersDB();
+            showAlert('삭제 완료', `[${removed.name}] 회원 정보가 삭제되었습니다.`);
+        }
+
+        function handleKoriPhotoLoadError(imgEl) {
+            if (imgEl) imgEl.classList.add('hidden');
+            const svgEl = document.getElementById('default-kori-svg');
+            if (svgEl) svgEl.classList.remove('hidden');
+        }
+
+        function uploadCustomKoriBg(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxW = 1200;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxW) {
+                        h = Math.round(h * (maxW / w));
+                        w = maxW;
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                    try {
+                        localStorage.setItem('khnp_custom_kori_bg', dataUrl);
+                    } catch (err) {}
+                    const imgEl = document.getElementById('custom-kori-bg');
+                    const svgEl = document.getElementById('default-kori-svg');
+                    if (imgEl && svgEl) {
+                        imgEl.src = dataUrl;
+                        imgEl.classList.remove('hidden');
+                        svgEl.classList.add('hidden');
+                    }
+                    showAlert('전경 사진 적용 완료', '고리원자력본부 전경 사진이 첫 화면에 적용되었습니다.');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        async function restoreCustomKoriBackground() {
+            const saved = localStorage.getItem('khnp_custom_kori_bg');
+            if (saved) {
+                const imgEl = document.getElementById('custom-kori-bg');
+                const svgEl = document.getElementById('default-kori-svg');
+                if (imgEl && svgEl) {
+                    imgEl.src = saved;
+                    imgEl.classList.remove('hidden');
+                    svgEl.classList.add('hidden');
+                }
+            }
+        }
+
+        // 초기 실행
+        window.addEventListener('DOMContentLoaded', async () => {
+            await initDatabase();
+            await restoreCustomKoriBackground();
+            restoreSavedSessionIfAny();
+            await initCentralCloudSync();
+            if (!currentUser) {
+                restoreSavedSessionIfAny();
+            }
+        });
+    </script>
+</body>
+</html>
